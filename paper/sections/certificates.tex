@@ -1,0 +1,148 @@
+\section{Counterexample Words, Tree Classes, and Complexity}
+\label{sec:certificates}
+
+We now package failures of \CondI--\CondII\ as \emph{counterexample words}, transfer
+decidability and witness bounds to regular and finite trees via two-observation pinning,
+prove \cref{thm:main}, and establish \coNExp-completeness (\cref{thm:complexity}).
+
+\subsection{Counterexample words and countermodels}
+
+\begin{definition}[Counterexample word]\label{def:certificate}
+A \emph{counterexample word} for $(\varphi,\psi)$ is one of:
+\begin{itemize}
+\item an \emph{\CondI-word}: $q\in X^\pm$ and $w$ with $(q,w)\in\LC_\psi\setminus\LC_\varphi$;
+\item a \emph{\CondU-word}: $p\in X^\pm$ and $w$ with $(p,w)$ live in $\varphi$ and deriving
+  a forbidden root of $\psi$;
+\item a \emph{hole word} (when \CondU\ holds): $p,q\in X^\pm$ and a hole $(u,t)$ of $I_{pq}$,
+  written $u\sep t$.
+\end{itemize}
+Its length is $\len w$, or $\len u+\len t+1$ for a hole word.
+\end{definition}
+
+A \emph{visible observation} asserts or denies a visible atom in $S_\rho$. The
+\emph{observations} of a counterexample word are the denied atom $(q,w)$ (\CondI-word), the
+asserted atom $(p,w)$ (\CondU-word), and the asserted seed $(p,t)$ with denied atom $(q,u)$
+(hole word). In our running example (\cref{ex:hole}), $01\sep 1$ asserts a $\Bot$-leaf in $y$
+along $1$ and denies one in $x$ along $01$.
+
+\begin{lemma}[Countermodels; mechanized]\label{lem:countermodels}
+Let $\varphi$ be satisfiable. No assignment on $X$ satisfying a counterexample word's
+observations extends to $\psi$, whereas those observations hold in the solution of $\varphi$
+given by $\LC_\varphi$ (\CondI-word), $\Cl_\varphi(p,w)$ (\CondU-word), or $\Cl_\varphi(p,t)$
+(hole word).
+\end{lemma}
+
+\begin{proof}
+Any extension $T$ of $\rho$ to $\psi$ forces $(q,w)\in S_\rho$ (for an \CondI-word), derives
+a forbidden root from $(p,w)$ (for a \CondU-word), or yields $(q,u)\in S_\rho$ via the head
+event $(p,t)\mv_\psi(q,u)$ (for a hole word), contradicting the observations. Conversely, the
+listed closures are models of $\varphi$ omitting the denied atoms by definition and
+\cref{thm:reduction}.
+\end{proof}
+
+\subsection{Transfer to regular and finite trees}
+
+Although trees may be infinite, \emph{two-observation localization} captures every failed
+extension using at most two finite-depth tests: by projection (\cref{lem:closures}(3)),
+either $\Hull_\psi(S_\rho)$ is inconsistent (at most two seeds, asserted) or it derives a
+visible atom outside $S_\rho$ (at most one seed asserted, the derived atom denied).
+
+\begin{lemma}[Two observations; mechanized]\label{lem:two-observations}
+If an assignment $\rho$ on $X$ is not extensible, then at most two visible observations hold
+in $\rho$ and hold jointly in no extensible assignment.
+\end{lemma}
+
+Each observation translates into a finite \emph{ground bound} $g\le x$ or $x\le g$ (e.g.,
+$w\in\Cone{+}{x}$ iff $x$ lies above the finite tree putting $\Top$ at $w$ and $\Bot$ off $w$;
+\cref{app:classes}). \emph{Pinning} transfers solutions to a class $\Cls$: if $\chi$ is
+satisfiable in $\Cls$ and $\chi$ together with finitely many ground bounds is satisfiable over
+$\Trees$, then it has a solution in $\Cls$. (Neither premise is optional: $z=f(z,z)$ has no
+finite solution, and $x=\Top$ has none with $x\le\Bot$.)
+
+\begin{theorem}[Tree classes; mechanized]\label{thm:classes}
+For all flat systems $\varphi$ and $\psi$:
+\begin{enumerate}[(1)]
+\item $\varphi\entails_{\TreesReg}\exists Z.\,\psi$ iff $\varphi\entails\exists Z.\,\psi$;
+\item $\varphi\entails_{\TreesFin}\exists Z.\,\psi$ iff $\varphi$ has no finite solution, or
+  $\psi$ has a finite solution and $\varphi\entails\exists Z.\,\psi$.
+\end{enumerate}
+Hence whenever both $\varphi$ and $\psi$ are satisfiable in $\Cls$, entailment in $\Cls$
+coincides with arbitrary-tree entailment.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+(1)~Every satisfiable system has a regular solution (its least model $\LC_\chi$ has
+automaton-recognized leaf cones), and regular ground bounds encode as finite graph equations
+whose unique solution is their unfolding; pinning thus transfers both two-observation
+countermodels and extensions to $\TreesReg$. (2)~Compiling each finite ground bound into
+one-sided constructor literals over fresh variables ranked by path depth yields a
+\emph{ranked extension}: sources from lower bounds move strictly up in rank along lower paths
+and sinks from upper bounds move strictly up along upper paths, so neither can participate in
+a nonempty loop. Hence no new cycle clashes arise (as in the spine extensions of
+\cite{NSSE26}), while joint satisfiability excludes label clashes. Pinning two observations
+in $\varphi$ transfers countermodels to $\TreesFin$, and pinning a finite visible solution in
+$\psi$ yields finite witnesses (\cref{app:classes}). For arbitrary variance, finite pinning
+routes through the covariant signed translation and restores sign symmetry by a tree median
+(\cref{sec:general-variance}).
+\end{proof}
+
+\subsection{Proof of the main theorem}
+
+\begin{proof}[Proof of \cref{thm:main}]
+(1)~The deciders of \cref{sec:mechanization} test satisfiability in $\Cls$, check \CondI\ and
+\CondU, and search every $I_{pq}$ up to $2^{E(v,h)}$ (\cref{thm:three,thm:reduction,thm:short-extracted,thm:classes}).
+(2)~The vacuous cases are immediate. If both systems are satisfiable in $\Cls$ and entailment
+fails, it fails over $\Trees$ (\cref{thm:classes}), so some condition of \cref{thm:three}
+fails: \CondI\ gives a word shorter than $2^{2v+2s+2}$ (\cref{prop:condI}), \CondU\ one
+shorter than $2^{2v+2s+1}$ (\cref{prop:condU}), and \CondII\ a hole word of length at most
+$2^{E(v,h)}+1$ (\cref{thm:reduction,thm:short-extracted}); all fit within $2^{E(v,h)}+1$.
+(3)~By \cref{lem:countermodels}, the counterexample word's observations hold in a solution of
+$\varphi$ and in no extensible assignment; pinning them via \cref{thm:classes} realizes them
+in $\Cls$.
+\end{proof}
+
+\subsection{Complexity}
+\label{sec:complexity}
+
+The results below are proved on paper, for inputs of encoding size $N\ge s$ listing the
+flat systems and explicit visible/hidden variable lists. One subtlety arises for \NExp\
+verification: \cref{def:certificate} guards hole words by \CondU, a global property.
+Fortunately, the verifier can skip testing \CondU: call a \emph{guess} (a kind, signed
+variables, and a word or pair) \emph{locally valid} if it is an \CondI-word, a \CondU-word,
+or a hole $(u,t)$ of some $I_{pq}$ without assuming \CondU.
+
+\begin{theorem}[Upper bound; on paper]\label{thm:nexp}
+In each tree class $\Cls$, non-entailment $\varphi\not\entails_\Cls\exists Z.\,\psi$ for a
+binary covariant constructor is decidable in nondeterministic time
+$2^{O(s^4)}\cdot\mathrm{poly}(N)$, hence in \NExp.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+First decide satisfiability of $\varphi$ and $\psi$ in $\Cls$ in polynomial time to handle
+vacuous cases. Otherwise guess a kind, signed variables, and a witness of length at most
+$2^{E(v,h)}+1$, accepting iff it is locally valid. Soundness holds without checking \CondU:
+\CondI- and \CondU-words refute entailment by \cref{thm:three}, while a hole $(u,t)$ refutes
+entailment by \cref{thm:reduction} if \CondU\ holds---and if \CondU\ fails, entailment fails
+anyway. Completeness is \cref{thm:main}. After polynomial-time precomputation, local validity
+propagates runs along the words and tests all cut pairs in time polynomial in $N$ and the
+guess length (\cref{app:complexity}).
+\end{proof}
+
+Plain entailment ($Z=\varnothing$, $\psi=\{x\le y\}$) embeds identically from the
+four-literal syntax of \cite{NSSE26} (mechanized), transferring \coNExp-hardness. Together
+with linear-size polynomial-time flattening, \cref{thm:subsumption}, and the mechanized
+counterexample-length equivalence $2\len w+1$ applied to the exponential family of
+\cite{NSSE26} (\cref{app:complexity}), we obtain \cref{thm:complexity}:
+
+\begin{corollary}[Completeness; on paper]\label{cor:conexp}
+For binary covariant $f$ over $\BFT$, existential entailment between flat systems, between
+systems of type expressions, and subsumption of constrained types are \coNExp-complete in
+each of the three tree classes.
+\end{corollary}
+
+\begin{corollary}[Exponentially long counterexamples; on paper]\label{cor:long}
+For every $k$, there are flat systems with $s=9k+31$ variables (all visible) and a finitely
+satisfiable antecedent whose shortest counterexample word has length $4(k+1)2^k+1$. Thus
+shortest counterexample words can have length $2^{\Omega(s)}$, against the $2^{O(s^4)}$ upper
+bound of \cref{thm:main}.
+\end{corollary}

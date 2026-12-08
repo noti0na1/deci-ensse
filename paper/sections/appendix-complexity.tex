@@ -1,140 +1,112 @@
-%% appendix-complexity -- proofs for the part that is not mechanized
-%% (sec:cx): the smaller unit reader and the antecedent rejection clock
-%% (sec:un-smaller), leaf cones and tree classes, and signed satisfiability
-%% with copy literals (sec:cx-facts).
+\section{Complexity}
+\label{app:complexity}
 
-\section{Proofs for Complexity and Sharper Bounds (Not Mechanized)}\label{app:cx}
+This appendix proves \cref{thm:nexp,cor:conexp,cor:long} and the complexity claims of
+\cref{sec:general}, all on paper. An input consists of two flat systems (lists of literals)
+together with explicit lists of visible and hidden variables in binary, of total size
+$N\ge s$.
 
-This appendix proves the results of \cref{sec:cx} whose proofs were omitted
-there. Like that section, it is not mechanized, and nothing outside
-\cref{sec:cx} uses it.
+\subsection{Polynomial-time satisfiability}
 
-\subsection{The Smaller Unit Reader and the Rejection Clock}\label{app:cx-smaller}
+Over $\Trees$ and $\TreesReg$, a flat system is satisfiable iff it has no label clash; over
+$\TreesFin$, iff it has neither a label clash nor a cycle clash. Both tests run in polynomial
+time for the four-literal syntax of \cite{NSSE26} (without $x\le y$). For a covariant
+constructor of arity $n\ge1$, eliminate each copy literal $x\le y$ with one fresh variable
+$d$ via $f(x,\dots,x)\le d$ and $d\le f(y,\dots,y)$: every solution extends by
+$d=f(x,\dots,x)$, while conversely the two literals force $d=f(d_0,\dots,d_{n-1})$ with
+$x\le d_0\le y$, preserving satisfiability in all three classes. For arbitrary variance, run
+the same tests on the covariant signed translation $\chi^\pm$ (\cref{app:general}), which
+(unlike the move system) retains $r=\Bot$ and $r=\Top$. At arity zero, no pushes, pops, or
+extensions exist, and satisfiability reduces to reachability along copy moves from facts to
+forbidden roots or opposite atoms (e.g., $x=\Top\land x\le y\land y=\Bot$ carries $(x^+,\eps)$
+to $(y^+,\eps)$, clashing with $(y^-,\eps)$).
 
-\begin{proof}[Proof of \cref{lem:un-reduced}]
-(1) The bit $b$ never returns from $1$ to $0$, and if $\mathrm{du}$ fails at a
-cut, it fails at every later cut (\cref{lem:un-source}(2)). So the replaced
-states are closed under the transitions of $\RU(p)$, and a run that meets one
-of them stays among them. None of them is rejected, since a rejected state has
-$b=0$ and satisfies $\mathrm{du}$. Hence a word rejected by $\RU(p)$ meets no
-replaced state, and a word rejected by $\widehat{\mathcal R}_p$ never meets the
-absorbing state $\bot$. In both cases the run consists of kept states, between
-which the transitions are unchanged, so the word has the same run in both
-readers and is rejected by both. Each comparison of the word is tested on
-states of this run, which carry the same self guard in both readers. So the two
-readers reject the same words, with the same states at every cut and the same
-admitted comparisons, and they have the same holes.
+\subsection{Local validity and the \texorpdfstring{\NExp}{NEXPTIME} upper bound}
 
-(2) If two prefixes of a word are rejected by $\widehat{\mathcal R}_p$, they
-are rejected by $\RU(p)$ by (1); by betweenness for $\RU(p)$
-(\cref{lem:un-rejected-path}), so is every intermediate prefix, and by (1)
-again it is rejected by $\widehat{\mathcal R}_p$. A word rejected by
-$\widehat{\mathcal R}_p$ has, by (1), the same first rejected cut and the same
-admitted comparisons in both readers, so the admission cone of $\RU(p)$
-transfers.
-
-(3) A kept state after a word $u$ is
-$\zeta=(P^\varphi_p(u),0,P^\psi_p(u))$ by \cref{lem:un-source}(1), and
-$\mathrm{du}(\zeta)$ gives $P^\psi_p(u)\cap\DeadU^\eps_\psi\ne\varnothing$, so
-$P^\psi_p(u)\ne\varnothing$. By \cref{lem:sm-duality}(3), applied in $\varphi$
-and in $\psi$ to the same seed $p$ and the same word $u$, all elements of
-$P^\varphi_p(u)$ and of $P^\psi_p(u)$ have the sign $\sgn(p)\oplus\parity(u)$,
-which the nonempty set $P^\psi_p(u)$ determines. For each sign there are at
-most $2^v$ sets $P\subseteq X^\pm$ and $2^s-1$ nonempty sets
-$P'\subseteq(X\cup Z)^\pm$ of that sign. Adding $\bot$ gives at most
-$1+2^{v+1}(2^s-1)=2^{v+s+1}-2^{v+1}+1<2^{v+s+1}$ states.
-\end{proof}
-
-\begin{proof}[Proof of \cref{lem:un-clock}]
-Let $w$ be rejected by $\RU(p)$, and let $\zeta_j=(P_j,b_j,P'_j)$ be the state
-of $\Bsrc_p$ at the cut $j$, so that $P_j=P^\varphi_{p,j}(w)$ is also the state
-of $\mathcal A_p$ there. At the last cut, $b=0$ and $\mathrm{du}$ holds, so by
-\cref{lem:un-source}(2) and the monotonicity of the bit, $b_j=0$ and
-$\mathrm{du}(\zeta_j)$ hold at every cut $j$. Hence $\zeta_j\in\Rej_{\mathrm U}$
-iff $\mathrm{dt}(\zeta_j)$ fails, iff
-$P_j\cap\DeadT^\eps_\varphi=\varnothing$, which is rejection by $\mathcal A_p$
-at the cut $j$. So $w$ is rejected by $\mathcal A_p$, with the same first
-rejected cut, and $r(w)$ is the same for both readers. By sign coherence
-(\cref{lem:sm-duality}(3)), every reachable state of $\mathcal A_p$ is empty or
-a nonempty set of elements of $X^\pm$ of one sign, so $\mathcal A_p$ has at
-most $2(2^v-1)+1=2^{v+1}-1$ states. \Cref{thm:bg-depth} holds for every reader
-and every nonempty rejected word, without any condition on the admission
-relation, so for $w\ne\eps$ it gives
-$\depth(w)\le2(2^{v+1}-1)(r(w)+1)-1$.
-\end{proof}
-
-\subsection{Tree Classes and Signed Systems}\label{app:cx-facts}
-
-For the first proof we use the terminology of \cref{app:lf}: for a tree $t$, a
-word $w$ \emph{meets} a leaf $v$ of $t$ if $v\pre w$; by the chain property
-(\cref{sec:lf}), a word meets at most one leaf, a word that meets no leaf is a
-position labeled $f$, and a proper prefix of a position is never a leaf; and
-$w\in L^s_t$ iff $w$ meets a leaf of $t$ of sign $s$ (\cref{eq:lf-direct}).
-
-\begin{proof}[Proof of \cref{lem:lf-classes}]
-A word $w$ is a position labeled $f$ iff it meets no leaf, that is, iff
-$w\notin L^0_t\cup L^1_t$. The positions of $t$ are $\eps$ and the children
-of its positions labeled $f$, so $t$ has at most $1+nk$ positions if it has
-$k$ positions labeled $f$; hence $t$ is finite iff
-$\Sigma^*\setminus(L^0_t\cup L^1_t)$ is finite.
-
-For regularity, let $w$ be a position of $t$ and $w^{-1}t$ the subtree of $t$
-at $w$. The proper prefixes of $w$ are not leaves, so $wv$ meets a leaf of $t$
-iff it meets a leaf $wv'$ with $v'$ a leaf of $w^{-1}t$, and the sign of
-$wv'$ in $t$ is the sign of $v'$ in $w^{-1}t$ plus $\parity(w)$. Hence
-\begin{equation}\label{eq:app-lf-quotient}
- L^s_{w^{-1}t}=w^{-1}L^{s\oplus\parity(w)}_t\qquad
- \text{for every position $w$ of $t$ and every sign $s$.}
-\end{equation}
-If $w$ is not a position of $t$, then a proper prefix of $w$ is a leaf, of
-some sign $s$, and $w^{-1}L^s_t=\Sigma^*$ and $w^{-1}L^{1-s}_t=\varnothing$.
-Suppose $L^0_t$ and $L^1_t$ are regular. By the Myhill--Nerode theorem they
-have finitely many left quotients, so by \cref{eq:app-lf-quotient} the
-subtrees of $t$ have finitely many leaf pairs, and by \cref{thm:lf-representation}(1) $t$ has finitely
-many distinct subtrees. Conversely, if $t$ has finitely many distinct
-subtrees, then by \cref{eq:app-lf-quotient} and the case of non-positions,
-the pair $(w^{-1}L^0_t,w^{-1}L^1_t)$ takes finitely many values as $w$
-ranges over all words, so both languages have finitely many left quotients
-and are regular.
-\end{proof}
-
-\begin{proof}[Proof of \cref{lem:bg-signed-sat}]
-If $\rho$ is a $\mathcal D$-solution of $\chi$, then $\rho^\pm$ is a
-$\mathcal D$-solution of $\chi^\pm$ by \cref{lem:bg-signed}. For the converse
-let $\sigma$ be a $\mathcal D$-solution of $\chi^\pm$.
-
-For $n=0$ there are no children, so the literals of $\chi^\pm$ of sign $+$ in
-\cref{tab:bg-signed} are the literals of $\chi$ with every variable $v$ replaced
-by $v^+$, and the order is the same chain for every variance. Hence
-$v\mapsto\sigma(v^+)$ solves $\chi$, and the three classes coincide.
-
-Let $n\ge1$, and let $\chi^\flat$ be obtained by \cref{lem:bg-sandwich}, with
-a fresh variable $y=y_{uv}$ for each copy literal $u\le v$ and the literals
-$f(a_i)_i\le y$ and $y\le f(b_i)_i$. We extend $\sigma$ to a $\mathcal
-D$-solution of $(\chi^\flat)^\pm$. The four signed literals of the two new
-literals are
+\subparagraph*{Precomputation.}
+For each of $\varphi$ and $\psi$, read $\NegV$ from the constructor literals, compute the
+root-to-root relation $\RootD$ by saturation, and tabulate the one-letter steps
+$\Up(\{r\},\ell)$ and $\Dn(\{r\},\ell)$ (\cref{app:summaries}), all in polynomial time. By
+atomicity and $\Up(P,\eps)=P$, some word $\alpha$ carries $P$ to $r'\in\Up(P,\alpha)$ iff
+$r'$ is reachable from $P$ in the directed graph of one-letter $\Up$-steps. Computing the
+reachable set $\mathrm{Reach}(r)$ for every $r\in\SV$ yields
 \[
- f(a_i^{c(i)})_i\le y^+,\quad y^-\le f(a_i^{\bar c(i)})_i,\quad
- y^+\le f(b_i^{c(i)})_i,\quad f(b_i^{\bar c(i)})_i\le y^- .
+  \FctV=\bigcup\bigl\{\mathrm{Reach}(r):r\in\RootD(e)\text{ for some fact }(e,\eps)\bigr\},
 \]
-Put $\sigma(y^+)=f(\sigma(a_i^{c(i)}))_i$ and
-$\sigma(y^-)=f(\sigma(b_i^{\bar c(i)}))_i$. The first and fourth literals hold
-with equality. The other two hold iff
-$\sigma(a_i^{c(i)})\le\sigma(b_i^{c(i)})$ and
-$\sigma(b_i^{\bar c(i)})\le\sigma(a_i^{\bar c(i)})$ for every $i$. For $i\ge1$
-we have $a_i=b_i=u$, so both sides are equal. For $i=0$ these are the two inequalities
-$\sigma(u^+)\le\sigma(v^+)$ and $\sigma(v^-)\le\sigma(u^-)$, in either case of
-$c(0)$, and they hold because $u^+\le v^+$ and $v^-\le u^-$ are the signed
-literals of $u\le v$. The new values lie in $\mathcal D$.
+because $(r,\eps)\in\LC$ iff $r\in\Up(\RootD(e),\gamma)$ for some fact $e$ and word $\gamma$.
+Testing whether any continuation from $P$ meets $\NegV$ or flips into $\FctV$ thus reduces to
+checking $\mathrm{Reach}(r)\cap\NegV\ne\varnothing$ or
+$\flip{\mathrm{Reach}(r)}\cap\FctV\ne\varnothing$ for some $r\in P$. Every state predicate of
+\cref{def:target} therefore runs in polynomial time.
 
-So $(\chi^\flat)^\pm$ is $\mathcal D$-satisfiable, and in particular satisfiable.
-By \cref{thm:bg-nsse-sat}(2), $\chi^\flat$ has a solution, and a finite one
-if $\mathcal D=\Trees_{\mathrm{fin}}$; by \cref{thm:bg-nsse-sat}(3) it has a
-regular one. In each case $\chi^\flat$ has a $\mathcal D$-solution for the
-variance $c$, whose restriction to the variables of $\chi$ is a
-$\mathcal D$-solution of $\chi$ by \cref{lem:bg-sandwich}.
+\subparagraph*{Verifying a guess.}
+After confirming that both $\varphi$ and $\psi$ are satisfiable in $\Cls$ (which the
+\CondU-check relies on, since non-deadness in $B_p$ certifies liveness only for satisfiable
+$\varphi$), a verifier checks a guess of total length $L$ by computing all runs at every cut
+in polynomial time:
+\begin{itemize}
+\item \emph{\CondI-word $(q,w)$:} verify $\Dn_\psi(q,\wpre wi)\cap\FctV_\psi\ne\varnothing$
+  at some cut and $\Dn_\varphi(q,\wpre wi)\cap\FctV_\varphi=\varnothing$ at every cut.
+\item \emph{\CondU-word $(p,w)$:} verify that $B_p(w)$ shows $\psi$-deadness and not
+  $\varphi$-deadness.
+\item \emph{Hole $(u,t)$ for $I_{pq}$:} reject if any cut of $u$ meets $\FctV_\varphi$ or if
+  $t$ has no rejected cut; otherwise locate $J(t)$, reject if any pair $(i,j)$ with
+  $j\le J(t)$ has $\wsuf tj\pre\wsuf ui$ and an admitted state pair, and accept iff some
+  aligned pair $(i,j)$ ($\wsuf ui=\wsuf tj$) carries a head pair.
+\end{itemize}
+There are $O((L+1)^2)$ cut pairs, each rest comparison taking $O(L+1)$ time, so local
+validity runs in time $O((L+1)^3\,\mathrm{poly}(N))$.
 
-Finally, if $\chi$ has a solution, then so has $\chi^\flat$ by
-\cref{lem:bg-sandwich}, hence a regular one by \cref{thm:bg-nsse-sat}(3),
-and its restriction is a regular solution of $\chi$.
+\begin{proof}[Proof of \cref{thm:nexp}]
+Satisfiability tests handle the vacuous cases. When both systems are satisfiable in $\Cls$,
+an \CondI- or \CondU-word refutes entailment by \cref{thm:three,thm:classes}; a hole $(u,t)$
+refutes entailment by \cref{thm:reduction} if \CondU\ holds, and if \CondU\ fails then
+entailment fails anyway. Conversely, whenever entailment fails in $\Cls$, \cref{thm:main}
+yields a counterexample word of length at most $2^{E(v,h)}+1$ passing its local check.
+Guessing and verifying takes nondeterministic time $2^{O(s^4)}\cdot\mathrm{poly}(N)\le
+2^{O(N^4)}$.
+\end{proof}
+
+\subparagraph*{Arbitrary variance and arity zero.}
+For arbitrary arity and variance (even when the variance vector is supplied as part of the
+input), satisfiability runs on $\chi^\pm$ (\cref{app:general}), the guess length bound
+becomes $2^{P(s)}$, and local checks additionally exclude self-events: no self-event in
+$\varphi$ along a \CondU-word, and no admitted self-comparison $(j,j')$ with $j<j'\le J(t)$
+in a hole $(u,t)$---adding $O((L+1)^2)$ cut comparisons and keeping non-entailment in \NExp.
+
+At arity zero, every atom has word $\eps$; there are no pushes, pops, or extensions, and
+constructor literals contribute only forbidden roots. Hence $\Der_\chi(a)$, $\LC_\chi$, and
+$\Cl_\chi(a)$ reduce to graph reachability along copy moves among the $2s$ signed variables.
+Conditions \CondI, \CondU, and \CondII\ quantify over at most $2v$ seeds and $2v$ derived
+atoms, placing entailment in polynomial time across all three (coinciding) tree classes, for
+both $\BFT$ and $\BF$ (adding two guards), and for type expressions and constrained schemes.
+
+\subsection{Hardness and exponentially long counterexamples}
+
+\begin{proof}[Proof of \cref{cor:conexp}]
+Flattening runs in polynomial time with at most six variable occurrences per input symbol, so
+\cref{thm:nexp} extends to type expressions; \cref{thm:subsumption} reduces scheme
+subsumption in polynomial time either to linear-size term-system entailment or to
+unsatisfiability of $C_2$ when $\dom\Gamma_1\not\subseteq\dom\Gamma_2$. For hardness, plain
+entailment over $\BFT$ with a binary covariant constructor is \coNExp-hard in every tree class
+already for finitely satisfiable antecedents \cite{NSSE26}. Its four-literal syntax embeds
+identically into our five-literal syntax with $Z=\varnothing$ and $\psi=\{x\le y\}$
+(mechanized), yielding hardness for flat systems and type expressions. Finally,
+\cref{thm:subsumption} identifies $\varphi\entails\exists Z.\,\psi$ with
+$\forall Z.\,\psi\Rightarrow(\varnothing\Rightarrow\Bot)\le
+\varphi\Rightarrow(\varnothing\Rightarrow\Bot)$ (with visible variables free), transferring
+hardness linearly to subsumption.
+\end{proof}
+
+\begin{proof}[Proof of \cref{cor:long}]
+For a satisfiable antecedent $\varphi$ without copy literals and consequent $x\le y$, every
+counterexample word has the form $w\sep w$ for an unsafe word $w$, and conversely, so
+counterexample lengths are exactly $2\len w+1$ for unsafe $w$ (mechanized). In \cite{NSSE26},
+the mechanized family \texttt{counterSystem} gives, for each $k$, a finitely satisfiable flat
+antecedent with $9k+31$ variables and at most $81k+247$ literals (no copy literals, binary
+covariant $f$) whose unsafe words are precisely the binary extensions of a single word of
+length $2(k+1)2^k$. Both formalizations define trees, the subtype order, and plain literals
+identically, and at covariant variance the predicates \texttt{prefTop} and \texttt{prefBot}
+of \cite{NSSE26} coincide with membership in $\Cone{+}{t}$ and $\Cone{-}{t}$. Thus the
+shortest counterexample word has length $4(k+1)2^k+1=2^{\Omega(s)}$ for $s=9k+31$.
 \end{proof}

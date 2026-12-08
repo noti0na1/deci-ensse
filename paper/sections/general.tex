@@ -1,0 +1,131 @@
+\section{The General Case}
+\label{sec:general}
+
+The mechanization extends the binary covariant proof to arbitrary arity and variance, the
+top-free covariant signature $\BF$, type expressions, and constrained type schemes. Below we
+highlight the new ideas each extension requires; full details are in \cref{app:general}.
+
+\subsection{Arbitrary arity and variance}
+\label{sec:general-variance}
+
+Let $f$ have arity $n\ge0$ and \emph{variance} $c:\{0,\dots,n-1\}\to\{0,1\}$, where $c(k)=0$
+is covariant and $c(k)=1$ is contravariant (the arrow has $n=2$, $c(0)=1$, $c(1)=0$). Paths
+lie over $\{0,\dots,n-1\}$, a path's \emph{polarity} is its parity of contravariant letters,
+and the subtype order reverses at odd polarity. \emph{Normalizing} a tree swaps $\Bot$ and
+$\Top$ at odd-polarity leaves; taking leaf cones of the normalized tree keeps
+\cref{lem:cones}(1,2) verbatim while flipping sign at contravariant children:
+$kw\in\Cone{\pm}{f(t_0,\dots)}$ iff $w\in\Cone{\pm\oplus c(k)}{t_k}$. Every literal still
+becomes unary Horn rules (with pushes and pops flipping sign by $c(k)$), so duality,
+collision return, \cref{thm:three}, extracted instances, and regular-tree transfer carry over
+unchanged. Three new phenomena appear:
+
+\subparagraph*{Self-events and non-regular deadness.}
+Because contravariant moves flip signs, a seed can collide with its \emph{own} extension. In
+a satisfiable system, $(p,t)$ is dead iff it dies by the two covariant causes of
+\cref{cor:dead} or has a \emph{self-event}: cuts $j<j'$ with $\wsuf t{j'}\pre\wsuf tj$ and
+$\Up(p,\wpre tj)\cap\flip{\Up(p,\wpre t{j'})}\ne\varnothing$ (mechanized). For example, in
+$x\le x\to x$, descending into the contravariant left child flips $x^+$ to $x^-$, so cuts
+before and after that step collide whenever the trailing suffix repeats periodically---making
+the dead words of $x^+$ non-regular (on paper, \cref{app:general}). Extracted instances
+therefore also admit self-comparison pairs on target states up to $J(t)$.
+
+\subparagraph*{Condition \CondU\ via the unit reader.}
+Since liveness is non-regular, \CondU\ becomes a one-word hole problem for a \emph{unit
+reader}: a structural reader \cite{Zhao26Sigma1} whose states are the target states of
+\cref{def:target} plus a dead state, and whose admitted comparisons are self-events
+(mechanized). Reusing the hole theory of \cite{Zhao26Sigma1} with singleton action coding
+($\le 2^{(2v)^2+2v+(2s)^2}+1$ actions) and linear stopped depth ($\le 2s$, charged to signed
+consequent variables) yields a singly exponential witness bound $2^{P(s)}$ with
+$P(s)=2^{11}(s+1)^4$ (mechanized), which dominates the general bound.
+
+\subparagraph*{Holes and finite pinning via tree medians.}
+\Cref{sec:holes} carries over with admitted target self-comparisons (overhangs $\le\len t$).
+Because compiled mixed-variance ground bounds are not covariant, finite pinning translates
+the system and bounds to the covariant \emph{signed translation} on $\SV$ (retaining
+$r=\Bot$ and $r=\Top$), applies covariant finite pinning, and restores sign symmetry via the
+pointwise \emph{median} of three finite assignments (the pinned solution, its sign-swapped
+image, and an unpinned finite solution). Beyond the trees' maximal height, every branch
+carries only extreme leaves $\Bot$ or $\Top$, so the majority vote stabilizes and the median
+stays finite (\cref{app:general}, mechanized).
+
+\begin{theorem}[Arbitrary arity and variance; mechanized]\label{thm:general}
+For every arity $n\ge0$ and variance, existential entailment over $\BFT$ is decidable over
+arbitrary, regular, and finite trees. Whenever $\varphi$ and $\psi$ are satisfiable in the
+class and entailment fails, there is a counterexample word of length at most $2^{P(s)}$ (or
+$2^{E(v,h)}+1$ if $f$ is covariant); whenever $\varphi$ is satisfiable in the class, every
+counterexample word determines at most two visible observations as in \cref{thm:main}(3).
+\end{theorem}
+
+This bound is independent of arity and variance. The \NExp\ verifier of \cref{thm:nexp}
+extends to arbitrary arity and variance (running satisfiability on the signed translation and
+checking self-events locally; on paper, \cref{app:complexity}), matching \coNExp-hardness of
+plain entailment for every fixed $n\ge2$ and variance \cite{NSSE26}. At arity zero, the only
+word is $\eps$ and the only trees are $\Bot<f()<\Top$ (all finite): \CondI--\CondII\ reduce
+to copy reachability among $2s$ signed variables, giving polynomial time for both signatures
+(on paper; the mechanized deciders enumerate root labels). Complexity at arity one stays open.
+
+\subsection{The top-free signature \texorpdfstring{$\BF$}{\{bot, f\}}}
+\label{sec:general-topfree}
+
+Over $\BF$, trees carry no $\Top$, systems omit $x=\Top$, and both visible and hidden
+assignments range over top-free trees. This differs from $\BFT$ without $x=\Top$: for empty
+$\varphi$, $\exists z_0z_1.\,x\le f(z_0,z_1)$ holds over $\BF$ (take the children of $x$, or
+$\Bot$) but fails over $\BFT$ at $x=\Top$ (mechanized).
+
+For covariant $f$, $x\le g\land g\le f(g,\dots,g)$ forces $x$ to be top-free, and every
+finite family of top-free trees in a class has a common \emph{guard} $g$ in that class:
+$\Omega$ over $\Trees$ and $\TreesReg$, and over $\TreesFin$ the full finite tree $T_K$ of
+height $K=\max(\{0\}\cup\{\operatorname{ht}(t)\})$ (counting constructor nodes along a
+longest path, $T_0=\Bot$; \cref{app:general}). Adding a visible guard above all visible
+variables in $\varphi$ and a \emph{hidden} guard above all hidden variables in $\psi$ (hidden
+because chosen after visible values) reduces $\BF$ to covariant $\BFT$ in every class
+(mechanized).
+
+\begin{theorem}[The signature $\BF$; mechanized]\label{thm:topfree}
+For covariant $f$ of any arity, existential entailment over $\BF$ is decidable over
+arbitrary, regular, and finite trees. Whenever both systems have top-free solutions in the
+class and entailment fails, the guarded systems have a counterexample word of length at most
+$2^{E(v+1,h+1)}+1$ (and $2^{P(s+2)}=2^{2^{11}(s+3)^4}$), yielding a top-free countermodel in
+the class with no top-free extension.
+\end{theorem}
+
+Contravariance breaks the guard ($y=\Top\to\Bot$ satisfies $y\le y\to y$; mechanized),
+leaving contravariant $\BF$ open. Guards keep \coNExp\ membership, while known hardness uses
+$z=\Top$ \cite{NSSE26}, leaving complexity over $\BF$ open at every positive arity.
+
+\subsection{Type expressions and constrained type schemes}
+\label{sec:general-terms}
+
+A \emph{type expression} is a variable, $\Bot$, $\Top$, or $f(e_0,\dots,e_{n-1})$, with
+constraints $e\le e'$ and $e=e'$. \emph{Flattening} names every distinct non-variable
+subexpression by a fresh variable (visible in $\varphi$, hidden in $\psi$) and emits its
+defining literals at each occurrence, preserving entailment across all three tree classes
+with at most six variable occurrences per input symbol (mechanized).
+
+A \emph{constrained type scheme} $S=\forall\bar a.\,C\Rightarrow(\Gamma\Rightarrow\tau)$
+pairs bound variables $\bar a$, expression constraints $C$, a finite context $\Gamma$ from
+program variables to expressions, and a result type $\tau$. Under a free-variable valuation,
+its instances are $(\rho\circ\Gamma,\rho(\tau))$ over extensions $\rho$ solving $C$.
+Extending \cite[Section~4.2]{TrifonovSmith96} to shared free variables, $S_1\le S_2$ iff
+under every free-variable valuation, every instance of $S_2$ lies above some instance of
+$S_1$ (with contexts ordered contravariantly).
+
+\begin{theorem}[Subsumption; mechanized]\label{thm:subsumption}
+Let $S_k=\forall\bar a_k.\,C_k\Rightarrow(\Gamma_k\Rightarrow\tau_k)$ ($k=1,2$) have bound
+variables $\bar a_1,\bar a_2$ disjoint from each other and from all free variables, and let
+$\Cls$ be a tree class. If $\dom\Gamma_1\subseteq\dom\Gamma_2$, then
+\[
+  S_1\le S_2\iff
+  C_2\entails_\Cls\exists\bar a_1.\,\Bigl(C_1\land\tau_1\le\tau_2\land
+  \textstyle\bigwedge_{\iota\in\dom\Gamma_1}\Gamma_2(\iota)\le\Gamma_1(\iota)\Bigr),
+\]
+with free variables and $\bar a_2$ visible; otherwise $S_1\le S_2$ iff $C_2$ is unsatisfiable
+in $\Cls$. Hence subsumption is decidable over $\BFT$ for one constructor of any arity and
+variance---including $\{\Bot,\to,\Top\}$---and over $\BF$ for a covariant constructor.
+\end{theorem}
+
+Conversely, $\varphi\entails\exists Z.\,\psi$ reduces linearly to subsumption of
+$\forall Z.\,\psi\Rightarrow(\varnothing\Rightarrow\Bot)$ under
+$\varphi\Rightarrow(\varnothing\Rightarrow\Bot)$ (\cref{cor:conexp}). Scheme variables need
+no polarity restriction (e.g., $\forall\alpha.\,\alpha\to\alpha\le\beta\to\beta$ holds via
+$\alpha=\beta$, whereas the converse fails; mechanized).

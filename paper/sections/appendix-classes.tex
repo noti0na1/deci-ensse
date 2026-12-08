@@ -1,302 +1,98 @@
-%% appendix-classes -- proofs for the tree classes section, including the
-%% closure under intersection of leaf cones (prop:ch-meet).
+\section{Class Transfer}
+\label{app:classes}
 
-\section{Proofs for Tree Classes}\label{app:tc}\label{app:classes}
+This appendix proves \cref{lem:two-observations,thm:classes}; both results are mechanized for
+arbitrary arity and variance.
 
-This appendix proves the results of \cref{sec:tc} whose proofs were
-deferred, in its notation. For a covariant tree $t$, $\nu_0t=t$ and
-$\nu_1t=t^\partial$, so $L^0_t$ is the set of words with a prefix labeled
-$\Top$ in $t$, and $L^1_t$ the set of words with a prefix labeled $\Bot$. By
-\cref{lem:bg-normalization}(3), duality reverses the covariant order, and it
-commutes with the constructor, $f(t_i)_i^\partial=f(t_i^\partial)_i$, since it
-exchanges labels position by position.
-
-\subsection{Observation Pins}\label{app:tc-pins}
-
-\begin{proof}[Proof of \cref{lem:tc-pins}]
-Let $\operatorname{Pref}(w)$ be the set of prefixes of $w$, including $w$, and
-let $\operatorname{Off}(w)=\Sigma^*\setminus(\operatorname{Pref}(w)\cup
-w\Sigma^*)$ be the set of words that leave the pin path, that is, the words
-$\wpre wk\,j\,v$ with $k<\len w$ and $j\ne w[k]$. The positions of
-$\emb_b(w,g)$ are the words of $\operatorname{Pref}(w)$, of which the proper
-prefixes of $w$ are labeled $f$; the children $\wpre wk\,j$ off the pin path,
-labeled $b$; and $w$ followed by the positions of $g$. A word of
-$\operatorname{Off}(w)$ passes a child off the pin path, a proper prefix of $w$
-passes no leaf, and an extension of $w$ follows $g$. Hence the four trees of
-\cref{eq:tc-pins} have the following cones:
-\[
-\begin{array}{lll}
- \text{tree}&L^0&L^1\\\hline
- g_1=\emb_\Bot(w,\Top)&w\Sigma^*&\operatorname{Off}(w)\\
- g_2=\emb_\Top(w,f(\Top^n))&\Sigma^*\setminus\operatorname{Pref}(w)&\varnothing\\
- g_3=\emb_\Top(w,\Bot)&\operatorname{Off}(w)&w\Sigma^*\\
- g_4=\emb_\Bot(w,f(\Bot^n))&\varnothing&\Sigma^*\setminus\operatorname{Pref}(w)
-\end{array}
-\]
-We use \cref{thm:lf-representation}(1,2): the cones of $t$ are extension
-closed and disjoint, and $t\le u$ iff $L^0_t\subseteq L^0_u$ and
-$L^1_u\subseteq L^1_t$.
-\begin{itemize}[leftmargin=*]
-\item $g_1\le t$ iff $w\Sigma^*\subseteq L^0_t$ and
-  $L^1_t\subseteq\operatorname{Off}(w)$. If $w\in L^0_t$, then
-  $w\Sigma^*\subseteq L^0_t$ by extension closure;
-  $L^1_t$ contains no extension of $w$, by disjointness, and no proper prefix
-  of $w$, since otherwise it would contain $w$; so $L^1_t\subseteq\operatorname{Off}(w)$.
-  Conversely, $g_1\le t$ gives $w\in L^0_t$.
-\item $t\le g_2$ iff $L^0_t\subseteq\Sigma^*\setminus\operatorname{Pref}(w)$, since the
-  condition on the cones of sign $1$ is vacuous. By extension closure, $L^0_t$
-  meets $\operatorname{Pref}(w)$ iff $w\in L^0_t$.
-\item $t\le g_3$ iff $L^0_t\subseteq\operatorname{Off}(w)$ and $w\Sigma^*\subseteq L^1_t$;
-  this is the first case with the two cones exchanged.
-\item $g_4\le t$ iff $L^1_t\subseteq\Sigma^*\setminus\operatorname{Pref}(w)$, iff
-  $w\notin L^1_t$, as in the second case.
-\end{itemize}
-
-For the consequence, let $x$ be a visible variable and $\rho$ an assignment.
-The cones of $\rho(x)$ are the covariant cones of $t=\nu_0\rho(x)$, since
-$\nu_1\rho(x)=t^\partial$ by \cref{lem:bg-normalization}(1). So an observation
-with variable $x$ and word $w$ is equivalent to one of the four inequalities
-between $t$ and a tree $g_k$ of \cref{eq:tc-pins}. By
-\cref{lem:bg-normalization}(1,2), $g_k\le\nu_0\rho(x)$ iff
-$\nu_0g_k\le_c\rho(x)$, and $\nu_0\rho(x)\le g_k$ iff $\rho(x)\le_c\nu_0g_k$.
-The tree $\nu_0g_k$ has the domain of $g_k$.
+\begin{proof}[Proof of \cref{lem:two-observations}]
+Let $\rho$ be a non-extensible assignment on $X$, and set $T=\Hull_\psi(S_\rho)$. Every atom
+of $T$ derives from a fact of $\psi$ or a single atom of $S_\rho$. By projection
+(\cref{lem:closures}(3)), either $T$ is inconsistent or $T$ contains a visible atom
+$b\notin S_\rho$. If $T$ is inconsistent, \cref{lem:closures}(2) gives at most two seeds in
+$S_\rho\cup\Facts_\psi$; assert those belonging to $S_\rho$. Otherwise, assert the seed of
+$b$ if it lies in $S_\rho$ and deny $b$. In either case at most two visible observations hold
+in $\rho$. For any assignment $\rho'$ satisfying these observations, $\Hull_\psi(S_{\rho'})$
+contains the asserted seeds and therefore derives the same forbidden root, the same opposite
+pair, or the denied atom $b$; hence $\rho'$ is not extensible. (If $\psi$ is unsatisfiable,
+zero observations suffice.)
 \end{proof}
 
-\subsection{Signed Bounds and Medians}\label{app:tc-signed}
+\subparagraph*{Ground pins.}
+For a word $w$ and trees $g,a$, define the finite tree $\operatorname{pin}_a(w,g)$ carrying
+$g$ at position $w$ and $a$ at every child branching off $w$ (with
+$\operatorname{pin}_a(\eps,g)=g$). By \cref{lem:cones},
+\begin{align*}
+  w\in\Cone{+}{t}&\iff\operatorname{pin}_\Bot(w,\Top)\le t, &
+  w\notin\Cone{+}{t}&\iff t\le\operatorname{pin}_\Top(w,f(\Top,\Top)),\\
+  w\in\Cone{-}{t}&\iff t\le\operatorname{pin}_\Top(w,\Bot), &
+  w\notin\Cone{-}{t}&\iff\operatorname{pin}_\Bot(w,f(\Bot,\Bot))\le t .
+\end{align*}
+For instance, $\operatorname{pin}_\Bot(w,\Top)$ has $\Top$-cone $w\{0,1\}^*$ and its
+$\Bot$-cone contains every word departing from $w$; since disjointness and extension closure
+keep every prefix and extension of $w$ out of $\Cone{-}{t}$ whenever $w\in\Cone{+}{t}$, this
+pin lies below $t$ iff $w\in\Cone{+}{t}$. Every visible observation is therefore equivalent to
+a finite \emph{ground bound} $g\le x$ or $x\le g$.
 
-\begin{proof}[Proof of \cref{lem:tc-signed}]
-(1) By \cref{lem:bg-signed}, $\rho$ solves $\chi$ iff $\rho^\pm$ solves
-$\chi^\pm$. For a lower bound, \cref{lem:bg-normalization}(2) gives
-$g\le_c\rho(x)$ iff $\nu_+g\le\nu_+\rho(x)$ iff $\nu_-\rho(x)\le\nu_-g$; these
-are the two bounds of \cref{eq:tc-signed-bounds} at $\rho^\pm$. Upper bounds
-are symmetric.
+\subparagraph*{Regular trees.}
+Every satisfiable system admits a regular solution: its least model $\LC_\chi$ is recognized
+by finite automata (\cref{lem:membership}), so its leaf cones are regular languages and
+decode to regular trees. Any regular tree $g$ is the unfolding of a finite graph whose
+constructor nodes carry two ordered children. Assigning a fresh variable $y_\nu$ to each
+node $\nu$, adding $y_\nu=f(y_{\nu_0},y_{\nu_1})$ for constructor nodes and $y_\nu=\Bot$ or
+$y_\nu=\Top$ for leaves, and replacing $g\le x$ or $x\le g$ by $y_{\mathrm{root}}\le x$ or
+$x\le y_{\mathrm{root}}$ pins $g$ uniquely: antisymmetry forces every $y_\nu$ to agree with
+the unfolding of $\nu$ at every path by induction on path length. Thus any system together
+with regular ground bounds that has a solution also has a regular solution.
 
-(2) Since duality is an involution, so is $\iota$. Let $\sigma$ be an assignment
-of $V^\pm$. In every row of \cref{tab:bg-signed}, and for the two bounds of
-each pair in \cref{eq:tc-signed-bounds}, $\iota\sigma$ satisfies one entry iff
-$\sigma$ satisfies the other, because duality reverses the covariant order,
-commutes with the constructor, exchanges $\Bot$ and $\Top$, and maps $\nu_+g$
-to $\nu_-g$. For instance, $\iota\sigma$ satisfies $u^+\le v^+$ iff
-$\sigma(u^-)^\partial\le\sigma(v^-)^\partial$, iff $\sigma(v^-)\le\sigma(u^-)$;
-it satisfies $f(a_i^{c(i)})_i\le u^+$ iff
-$f(\sigma(a_i^{\bar c(i)})^\partial)_i\le\sigma(u^-)^\partial$, iff
-$\sigma(u^-)\le f(\sigma(a_i^{\bar c(i)}))_i$; it satisfies $u^+=\Bot$ iff
-$\sigma(u^-)=\Top$; and it satisfies $\nu_+g\le x^+$ iff
-$\nu_+g\le\sigma(x^-)^\partial$, iff $\sigma(x^-)\le\nu_-g$. The remaining
-entries are the same computation. Both entries of every row and both bounds of
-every pair belong to $\chi^\pm\cup B^\pm$, so $\iota$ preserves its solutions.
-Finally, $(\iota\rho^\pm)(v^\pm)=(\nu_\mp\rho(v))^\partial=\nu_\pm\rho(v)$ by
-\cref{lem:bg-normalization}(1).
-
-(3) If $\iota\sigma=\sigma$, then $\sigma(v^-)=\sigma(v^+)^\partial$ for every $v$,
-and \cref{lem:bg-signed} gives $\sigma=\rho^\pm$ for
-$\rho(v)=\nu_+\sigma(v^+)$, and the preservation of finiteness.
+\begin{proof}[Proof of \cref{thm:classes}(1)]
+Suppose $\varphi\entails\exists Z.\,\psi$ and $\rho$ is a regular solution of $\varphi$. Pin
+$\rho$ in $\psi$ via the regular ground bounds $\rho(x)\le x\le\rho(x)$; an arbitrary
+extension solves the pinned system, which therefore admits a regular solution agreeing with
+$\rho$ on $X$. Conversely, if arbitrary entailment fails at a solution $\rho$ of $\varphi$,
+pin the at most two observations of \cref{lem:two-observations} in $\varphi$; the pinned
+system has solution $\rho$, hence a regular solution that satisfies the observations and
+cannot extend to $\psi$.
 \end{proof}
 
-\begin{proof}[Proof of \cref{lem:tc-median}]
-Write $\operatorname{maj}(L_1,L_2,L_3)$ for the set of words that lie in at
-least two of the sets $L_j$. It is symmetric and monotone for inclusion, and
-$\operatorname{maj}(L,L,L')=L$.
+\subparagraph*{Finite trees.}
+A flat system admits a finite solution iff it has neither a label clash nor a cycle clash
+\cite{NSSE26}. To preserve finite satisfiability when adding finite ground bounds, we compile
+each lower bound $g\le x$ into one-sided constructor literals over fresh variables $y_w$ (one
+for each nonempty $w\in\dom(g)$, with $y_\eps=x$): emit $f(y_{w0},y_{w1})\le y_w$ for
+constructor nodes, $y_w=\Top$ for $\Top$-leaves, and nothing for $\Bot$-leaves; compile upper
+bounds dually. Ranking each fresh variable by $\len w$ produces a \emph{ranked extension} of
+the original system: fresh variables partition into disjoint \emph{sources} (from lower
+bounds) and \emph{sinks} (from upper bounds); no variable inequality is added; every added
+lower literal has source children of strictly larger rank than its head; and every added
+upper literal has sink children of strictly larger rank.
 
-(1) Symmetry in the first two arguments is clear. If $t_j\le t'_j$ for $j=1,2,3$, then
-$L^0_{t_j}\subseteq L^0_{t'_j}$ and $L^1_{t'_j}\subseteq L^1_{t_j}$ by
-\cref{thm:lf-representation}(2), so the same inclusions hold between the
-cones of the medians, and $\tcmed(t_1,t_2,t_3)\le\tcmed(t'_1,t'_2,t'_3)$. The
-identity $\tcmed(t,t,u)=t$ follows from $\operatorname{maj}(L,L,L')=L$.
+\emph{No new cycle clashes.} A cycle clash consists of a nonempty path $\pi$, a lower path
+judgment along $\pi$ from a variable $x$ to itself, a derived inequality $x\le y$, and an
+upper path judgment along $\pi$ from $y$ to itself \cite{NSSE26}. Because no variable
+inequalities are added, no source appears as a child of an upper literal, and no sink appears
+as a child of a lower literal, any derivation ending at a source or starting at a sink is
+trivial. Moreover, a lower path judgment ending at a source must start at a source (of
+strictly larger rank if the path is nonempty), and dually an upper path judgment starting at
+a sink must end at a sink (of strictly larger rank if the path is nonempty). Hence every
+derived inequality and path judgment between original variables uses no added literals. In
+any cycle clash of the extension, the nonempty lower loop rules out $x$ being a source, the
+nonempty upper loop rules out $y$ being a sink, and $x$ cannot be a sink nor $y$ a source
+(else $x\le y$ would be trivial, forcing $x=y$). Thus both $x$ and $y$ are original and the
+clash reflects to the original system (mechanized, mirroring ``Separation'' and ``Spines add
+no cycle clash'' of \cite{NSSE26}). Joint satisfiability over arbitrary trees excludes label
+clashes, so adding finite ground bounds one at a time preserves finite satisfiability
+(covariant finite pinning, mechanized directly).
 
-(2) By \cref{thm:lf-representation}(3), with $f$ covariant, a word $iv$ lies
-in $L^s_{f(a^j_i)_i}$ iff $v\in L^s_{a^j_i}$, and $\eps$ lies in no cone of a
-constructor tree. So the majority of the three cones $L^s_{f(a^j_i)_i}$ is the
-union over $i$ of the sets
-$i\operatorname{maj}(L^s_{a^1_i},L^s_{a^2_i},L^s_{a^3_i})$, which is
-$L^s_{f(m_i)_i}$ for $m_i=\tcmed(a^1_i,a^2_i,a^3_i)$; by
-\cref{thm:lf-representation}(1) the two trees are equal. For duality,
-$L^s_{t^\partial}=L^{1-s}_t$, and $\operatorname{maj}$ is applied to each sign
-separately. For assignments of signed variables,
-$(\iota\tcmed(\alpha,\beta,\gamma))(v^\pm)=\tcmed(\alpha(v^\mp),\beta(v^\mp),\gamma(v^\mp))^\partial
-=\tcmed((\iota\alpha)(v^\pm),(\iota\beta)(v^\pm),(\iota\gamma)(v^\pm))$.
-
-(3) For $n=0$ every tree is finite. Let $n\ge1$, let $t_1,t_2,t_3$ be finite,
-and let $h$ bound the lengths of their positions. A word $w$ of length $h+1$
-is a position of no $t_j$, so its longest prefix in the domain of $t_j$ is a
-leaf, labeled $\Bot$ or $\Top$; thus $w\in L^0_{t_j}\cup L^1_{t_j}$ for each
-$j$. Two of the three trees put $w$ in the same cone $L^s$, so $w$ lies in the
-cone $L^s$ of the median, and some prefix of $w$ is a leaf of the median.
-Every proper prefix of a position is labeled $f$, so no word of length $h+2$
-is a position of the median, which is therefore finite.
-
-(4) Let $\alpha,\beta,\gamma$ solve a covariant system together with covariant
-ground bounds. A literal $u\le v$ holds in their median $\tcmed(\alpha,\beta,\gamma)$
-by monotonicity. For $f(a_i)_i\le u$, monotonicity gives
-$\tcmed(f(\alpha(a_i))_i,f(\beta(a_i))_i,f(\gamma(a_i))_i)\le
-\tcmed(\alpha,\beta,\gamma)(u)$, and the left side is
-$f(\tcmed(\alpha,\beta,\gamma)(a_i))_i$ by (2); the upper constructor literals are
-symmetric. The extreme literals hold since $\tcmed(\Bot,\Bot,\Bot)=\Bot$ and
-$\tcmed(\Top,\Top,\Top)=\Top$. For a lower bound $G\le p$,
-$G=\tcmed(G,G,G)\le\tcmed(\alpha,\beta,\gamma)(p)$, and upper bounds are
-symmetric.
+\begin{proof}[Proof of \cref{thm:classes}(2)]
+If $\varphi$ has no finite solution, both sides hold vacuously; if $\varphi$ has one and
+$\psi$ has none, both sides fail. Assume both have finite solutions. If arbitrary entailment
+fails at $\rho$, pinning the observations of \cref{lem:two-observations} in $\varphi$ yields
+a finite non-extensible solution of $\varphi$. Conversely, if arbitrary entailment holds and
+$\rho$ is a finite solution of $\varphi$, pinning $\rho(x)\le x\le\rho(x)$ in $\psi$ yields
+a finite solution of $\psi$ extending $\rho$.
 \end{proof}
 
-\subsection{Covariant Finite-Bound Pinning}\label{app:tc-covariant}
-
-In this subsection $f$ is covariant and $n\ge1$; for $n=0$,
-\cref{lem:tc-pinning-covariant} is trivial because every tree is finite. We use
-the closure $D^{\mathrm{cov}}_\chi$, the path bounds $\Lo$ and $\Up$, label clashes and cycle
-clashes of a covariant system without copy literals, as defined in
-\cref{app:bg-sat}, and \cref{thm:bg-nsse-sat}(1): such a system has a
-solution iff it has no label clash, and a finite solution iff it has neither a
-label clash nor a cycle clash.
-
-\paragraph{Path pins}
-For a covariant tree $t$, $L^0_t$ is the set of words that meet a leaf $\Top$
-of $t$, and $L^1_t$ the set of words that meet a leaf $\Bot$. A \emph{path
-pin} on a variable $x$ is a covariant observation on $x$: one of the four
-conditions $w\in L^0_x$, $w\notin L^0_x$, $w\in L^1_x$ and $w\notin L^1_x$ on
-the value of $x$, for a word $w$. By \cref{lem:tc-pins}, each is a bound by one
-of the four trees $\emb_\Bot(w,\Top)$, $\emb_\Top(w,f(\Top^n))$,
-$\emb_\Top(w,\Bot)$ and $\emb_\Bot(w,f(\Bot^n))$.
-
-\begin{lemma}[Ground bounds as path pins]\label{lem:tc-ground-pins}
-For a finite ground tree $g$ and a covariant tree $t$, $g\le t$ iff
-$\pi\notin L^1_t$ for every position $\pi$ of $g$ labeled $f$ and $\pi\in L^0_t$
-for every position $\pi$ of $g$ labeled $\Top$; and $t\le g$ iff
-$\pi\notin L^0_t$ for every position $\pi$ of $g$ labeled $f$ and $\pi\in L^1_t$
-for every position $\pi$ of $g$ labeled $\Bot$.
-\end{lemma}
-
-\begin{proof}
-For a tree $t$ and a letter $i$, let $t_i$ be the subtree of $t$ at $i$ if $t$
-is a constructor tree, and $t$ itself if $t$ is a leaf. Then $iv\in L^s_t$ iff
-$v\in L^s_{t_i}$, for every word $v$ and sign $s$: for a constructor tree by
-\cref{thm:lf-representation}(3), and for a leaf because its cones are
-$\Sigma^*$ and $\varnothing$. We prove the first claim by induction on
-$g$; the second is symmetric. For $g=\Bot$ both sides hold, and for $g=\Top$
-both sides say $t=\Top$, that is, $\eps\in L^0_t$. Let $g=f(g_i)_i$. Then
-$g\le t$ iff $t\ne\Bot$ and $g_i\le t_i$ for every $i$: for $t=\Top$ both hold,
-and for a constructor tree $t$ this is the covariant rule. Now $t\ne\Bot$ says
-$\eps\notin L^1_t$, the condition at the root of $g$, and by induction and the
-description of $t_i$, $g_i\le t_i$ is the condition at the positions $i\pi$ of
-$g$.
-\end{proof}
-
-So a finite set of finite ground bounds is equivalent to a finite set of path
-pins, and each path pin is a bound by one of the four pin trees.
-
-\paragraph{Chains}
-Let $x$ be a variable and $w$ a word. A bound $\emb_b(w,g)\le x$ by a lower pin
-tree, with $b=\Bot$ and $g\in\{\Top,f(\Bot^n)\}$, is expressed by fresh
-variables $x_1,\ldots,x_{\len w}$ and a fresh filler $o$, with $x_0=x$, and the
-\emph{chain}
-\[
- f(a^{(j)}_i)_i\le x_j\quad(j<\len w),\qquad
- o=\Bot,\qquad
- \Top\le x_{\len w}\ \text{or}\ f(o,\ldots,o)\le x_{\len w},
-\]
-where $a^{(j)}_i=x_{j+1}$ for $i=w[j]$ and $a^{(j)}_i=o$ otherwise. An upper
-pin tree is expressed dually, with upper constructor literals, the filler
-literal $\Top\le o$, and $x_{\len w}=\Bot$ or $x_{\len w}\le f(o,\ldots,o)$. By
-induction on $\len w$, using monotonicity of the covariant constructor in one
-direction and the trees $t_i$ of the proof of \cref{lem:tc-ground-pins} in the
-other, an assignment satisfies the bound iff it extends to a solution of the
-chain: put $o=\Bot$ or $\Top$, and let $x_j$ be the tree reached from the value
-of $x$ along $\wpre wj$, a leaf standing for itself below it. Give $x_j$ the
-rank $j$ and the filler the rank $\len w+1$, and call the fresh variables of a
-lower chain \emph{sources} and those of an upper chain \emph{sinks}. Then every
-lower constructor literal of the chain has source children of a larger rank
-than its root, which is not a sink, and every upper constructor literal has sink
-children of a larger rank than its root, which is not a source.
-
-\begin{lemma}[Ranked extensions {\nssecite{proof of Theorem ``Finite countermodel transfer''}}]\label{lem:tc-ranked}
-Let $F_0$ be a covariant system without copy literals over $V_0$, and let
-$F\supseteq F_0$ be a covariant system without copy literals over
-$V\supseteq V_0$, whose variables outside $V_0$ are sources or sinks, not
-both, with ranks in $\mathbb N$, the old variables in $V_0$ having rank $0$.
-Suppose that every constructor literal of $F$ that is not a literal of $F_0$ is
-a lower literal whose children are sources of a larger rank than its root,
-which is not a sink, or an upper literal whose children are sinks of a larger
-rank than its root, which is not a source. Then $F$ has a cycle clash iff
-$F_0$ has one.
-\end{lemma}
-
-\begin{proof}
-Write $D,\Lo,\Up$ for the closure and the path bounds of $F$, and
-$D_0,\Lo_0,\Up_0$ for those of $F_0$. Upper constructor literals have no source
-children, and lower ones no sink children. By induction on the derivation of
-$D(a,b)$: (a) if $b$ is a source, then $a=b$; (b) if $a$ is a sink, then $b=a$;
-(c) if $a$ and $b$ are old, then $D_0(a,b)$. For transitivity, a middle
-variable between old endpoints is neither a source nor a sink, by (a) and (b).
-For the decomposition rule \cref{eq:bg-decomp}, the conclusion
-$D(a_i,b_i)$ has a child of an upper literal on the right and a child of a
-lower literal on the left, so (a) and (b) hold vacuously; if $a_i$ and $b_i$
-are old, both literals have an old child, so they are literals of $F_0$, with
-old roots $u,v$; the induction hypothesis gives $D_0(u,v)$, hence
-$D_0(a_i,b_i)$. By induction on $\eta$, using (a) and (b): (d) if $\Lo(\eta,a,s)$
-and $s$ is a source, then $a$ is a source of rank at least
-$\operatorname{rank}(s)+\len\eta$; (e) if $\Up(\eta,t,b)$ and $t$ is a sink,
-then $b$ is a sink of rank at least $\operatorname{rank}(t)+\len\eta$; and (f)
-between old variables, $\Lo$ and $\Up$ are $\Lo_0$ and $\Up_0$, since a new
-literal would lead into a source or out of a sink. In a cycle clash
-$\Lo(\eta,a,a)$, $D(a,b)$, $\Up(\eta,b,b)$ with $\eta\ne\eps$, $a$ is not a
-source by (d), $b$ is not a sink by (e), $a$ is not a sink since (b) would make
-$b=a$ a sink, and $b$ is not a source since (a) would make $a=b$ a source. So
-both are old, and by (c) and (f) the clash is one of $F_0$. Conversely
-$D_0\subseteq D$, $\Lo_0\subseteq\Lo$ and $\Up_0\subseteq\Up$.
-\end{proof}
-
-\begin{proof}[Proof of \cref{lem:tc-pinning-covariant}]
-Let $F$ be a covariant system over $V$ with a finite solution $\delta$, let $B$
-be a finite set of finite ground bounds on $V$, and let $\rho$ be a solution of
-$F\cup B$.
-
-\emph{Copy literals.} Let $F_0=F^\flat$ be obtained by \cref{lem:bg-sandwich},
-applied to every copy literal of $F$. Then $\delta$ extends to a finite
-solution of $F_0$, $\rho$ extends to a solution of $F_0$ that satisfies $B$,
-and every solution of $F_0$ restricts to a solution of $F$
-(\cref{sec:bg-nsse}).
-
-\emph{Pins.} By \cref{lem:tc-ground-pins}, $B$ is equivalent to a finite list
-$p_1,\ldots,p_m$ of path pins on variables of $V$. Let $F_k$ be $F_0$ together
-with the chains of $p_1,\ldots,p_k$, with distinct fresh variables. We show by
-induction on $k$ that $F_k$ has a finite solution and that some solution of
-$F_k$ satisfies $p_{k+1},\ldots,p_m$; for $k=0$ these are $\delta$ and the
-extension of $\rho$. For the step, a solution of $F_k$ that satisfies
-$p_{k+1},\ldots,p_m$ extends to a solution of $F_{k+1}$ by the chain of
-$p_{k+1}$, and the extension still satisfies $p_{k+2},\ldots,p_m$, which
-concern old variables. So $F_{k+1}$ has a solution, and no label clash. The
-system $F_{k+1}$ is an extension of $F_k$ as in \cref{lem:tc-ranked}, with the
-variables of $F_k$ as the old ones, so it has a cycle clash iff $F_k$ has one;
-and $F_k$ has none, because it has a finite solution. By
-\cref{thm:bg-nsse-sat}(1), $F_{k+1}$ has a finite solution.
-
-\emph{Conclusion.} A finite solution of $F_m$ satisfies every pin, by its
-chain, so its restriction is a finite solution of $F_0$ that satisfies $B$, and
-its further restriction is a finite solution of $F\cup B$.
-\end{proof}
-
-The proof extends the argument of
-\nssecite{Theorem ``Finite countermodel transfer''}, where the bounds are the
-pin paths of a single word, to arbitrary finite ground bounds. The finite solution
-of $F$ is used only to exclude cycle clashes among old variables; label clashes
-are excluded by the solution of $F\cup B$.
-
-\subsection{Closure under Intersection}
-
-\begin{proof}[Proof of \cref{prop:ch-meet}]
-(1) Let $\mathcal M$ be a nonempty family of models of $\chi$ and
-$M=\bigcap\mathcal M$. If the premise of a rule lies in $M$, it lies in every
-member of $\mathcal M$, hence so does its conclusion; so $M$ is closed under
-the rules. It contains $\Fact_\chi$, since every member does, and it is
-consistent, since it is contained in a member. For the projected family, let
-$S_j=U_j|_X$ with $U_j\in\Mod(\psi)$ for $j$ in a nonempty index set; then
-$\bigcap_jU_j$ is a model of $\psi$ with visible part $\bigcap_jS_j$. For
-assignments, $S_{\rho\leafmeet\tau}=S_\rho\cap S_\tau$ by definition, so
-\cref{lem:lf-clauses} turns the first two claims into the closure of
-solutions and of extensible visible assignments under $\leafmeet$: if $\rho$
-and $\tau$ extend to solutions $\rho'$ and $\tau'$ of $\psi$, then
-$\rho'\leafmeet\tau'$ is a solution of $\psi$ that extends
-$\rho\leafmeet\tau$.
-
-(2) The cones of $\Bot\leafmeet\Top$ are $\varnothing\cap\Sigma^*$ and
-$\Sigma^*\cap\varnothing$, so it is $\Omega$, all of whose words are positions
-labeled $f$; for $n\ge1$ there are infinitely many.
-\end{proof}
+For mixed variance, compiled ground bounds are no longer covariant; the mechanized proof
+passes through the covariant signed translation on $\SV$, applies covariant finite pinning,
+and restores sign symmetry using the median of three finite assignments (\cref{app:general}).
+For a covariant constructor, covariant finite pinning already suffices without medians.

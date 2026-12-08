@@ -1,103 +1,129 @@
-import DeciENSSE.Core.Full.PinningGround
-import DeciNSSE.Semantics.Finite
-import DeciNSSE.Semantics.Order
-import DeciNSSE.Semantics.Tree
+import DeciENSSE.Core.Full.GroundBounds
 
-/-! # Finite bound pinning
+/-! # Covariant finite-bound pinning
 
-Restricting to the finitely many variables occurring in the constraints and
-bounds extends finite realization to an arbitrary variable type.
+Every finite list of ground bounds satisfied in some covariant solution of a flat system is also
+satisfied in a finite covariant solution, provided the system has a finite covariant solution
+(`finiteBoundPinning`).
+
+Each bound compiles into one-sided constructor literals over fresh variables
+(`GroundCompiler.compile`), forming a ranked extension (`GroundCompiler.extension`) that
+preserves finite satisfiability. Adding the bounds inductively proves the result over `Fin k`
+(`Pinning.realize_bounds`), which transfers to finite variable types
+(`Pinning.finiteBoundPinning_fintype`) and, by restricting to the finitely many occurring
+variables, to arbitrary variable types.
 
 ## Main declarations
 
-- `finiteBoundPinning`
+- `Pinning.realize_bounds`: finite realization of ground bounds over `Fin k`.
+- `Pinning.finiteBoundPinning_fintype`: `FiniteBoundPinning` for finite variable types.
+- `finiteBoundPinning`: `FiniteBoundPinning` for arbitrary variable types.
 -/
 
 namespace DeciENSSE.Core.Full
-open DeciNSSE
 
 variable {n : ℕ}
 
 namespace Pinning
 
-/-- List the variables occurring in a flat literal. -/
-def vars {V : Type*} : LitT n V → List V
-  | .le u v => [u, v]
-  | .fle a u | .lef u a => (List.finRange n).map a ++ [u]
-  | .bot u | .top u => [u]
+/-- Any list of ground bounds satisfied in some covariant solution of `Γ` is satisfied in a
+finite covariant solution, provided `Γ` has a finite covariant solution. -/
+theorem realize_bounds {k : ℕ} (B : List (GroundBound n (Fin k))) (Γ : List (LitT n (Fin k)))
+    (hf : ∃ σ : Fin k → FTree n, Covariant.Sat (FTree.toTree ∘ σ) Γ)
+    (hs : ∃ ρ, Covariant.Sat ρ Γ ∧ ∀ b ∈ B, b.Holds (fun _ => false) ρ) :
+    ∃ σ : Fin k → FTree n, Covariant.Sat (FTree.toTree ∘ σ) Γ ∧
+      ∀ b ∈ B, b.Holds (fun _ => false) (FTree.toTree ∘ σ) := by
+  cases B with
+  | nil =>
+    obtain ⟨σ, hσ⟩ := hf
+    exact ⟨σ, hσ, by simp⟩
+  | cons b B =>
+    obtain ⟨ρ, hΓ, hb⟩ := hs
+    let ρ' := GroundCompiler.extend b.tree ρ
+    let ψ := lift Γ _ ++ GroundCompiler.compile b.lower (Fin.castAdd _ b.var)
+      b.tree (GroundCompiler.occurrenceVar b.tree)
+    have hr : ρ' ∘ Fin.castAdd _ = ρ := funext (GroundCompiler.extend_original b.tree ρ)
+    have hbb : if b.lower then b.tree.toTree ≤ ρ b.var else ρ b.var ≤ b.tree.toTree := by
+      simpa only [GroundBound.Holds, treeLe_false_iff_le] using hb b (by simp)
+    have hs' : Covariant.Sat ρ' ψ :=
+      (sat_append ..).mpr ⟨(sat_lift ..).mpr (hr.symm ▸ hΓ),
+        GroundCompiler.complete b.lower b.tree b.var ρ hbb⟩
+    have hf' := (Ranked.Extension.satFin_iff
+      (GroundCompiler.extension b.lower b.tree b.var Γ)).mpr ⟨⟨ρ', hs'⟩, hf⟩
+    obtain ⟨σ, hσ, hB⟩ := realize_bounds (B.map (GroundBound.map (Fin.castAdd _))) ψ hf'
+      ⟨ρ', hs', by
+        simp only [List.forall_mem_map, GroundBound.holds_map, hr]
+        exact fun q hq => hb q (by simp [hq])⟩
+    obtain ⟨hbase, hbound⟩ := (sat_append ..).mp hσ
+    refine ⟨σ ∘ Fin.castAdd _, (sat_lift ..).mp hbase, fun q hq => ?_⟩
+    rcases List.mem_cons.mp hq with rfl | hq
+    · simpa only [GroundBound.Holds, treeLe_false_iff_le, Function.comp_apply] using
+        GroundCompiler.sound q.lower q.tree (Fin.castAdd _ q.var)
+          (GroundCompiler.occurrenceVar q.tree) hbound
+    · exact hB (q.map (Fin.castAdd _)) (List.mem_map.mpr ⟨q, hq, rfl⟩)
+termination_by B.length
 
-/-- Literal satisfaction depends only on its occurring variables. -/
-theorem holds_congr {V : Type*} (c : Fin n → Bool) (l : LitT n V)
-    {ρ τ : V → DeciNSSE.Tree n} (h : ∀ v ∈ vars l, ρ v = τ v) :
-    HoldsT c ρ l ↔ HoldsT c τ l := by
-  cases l with
-  | le u v =>
-    simp only [vars, List.forall_mem_cons] at h
-    simp_all [HoldsT]
-  | fle a u =>
-    have hu := h u (by simp [vars])
-    have ha : ρ ∘ a = τ ∘ a := by
-      funext i
-      exact h (a i) (by simp [vars])
-    simp only [HoldsT, hu, ha]
-  | lef u a =>
-    have hu := h u (by simp [vars])
-    have ha : ρ ∘ a = τ ∘ a := by
-      funext i
-      exact h (a i) (by simp [vars])
-    simp only [HoldsT, hu, ha]
-  | bot u => simp only [vars, List.forall_mem_cons] at h; simp_all [HoldsT]
-  | top u => simp only [vars, List.forall_mem_cons] at h; simp_all [HoldsT]
+/-- Every flat system over a finite variable type satisfies `FiniteBoundPinning`. -/
+theorem finiteBoundPinning_fintype {V : Type*} [Fintype V] (Γ : List (LitT n V)) :
+    FiniteBoundPinning Γ := by
+  intro hf B hs
+  let e := Fintype.equivFin V
+  obtain ⟨δ, hδfin, hδ⟩ := hf
+  choose D hD using hδfin
+  obtain ⟨ρ, hΓ, hb⟩ := hs
+  have he (τ : V → Tree n) : (τ ∘ e.symm) ∘ e = τ := by
+    funext v
+    simp
+  obtain ⟨σ, hσ, hB⟩ := realize_bounds (B.map (GroundBound.map e)) (Γ.map (LitT.map e))
+    ⟨D ∘ e.symm, (sat_rename ..).mpr (by
+      simpa only [Function.comp_def, Equiv.symm_apply_apply, hD, ← satT_covariant] using hδ)⟩
+    ⟨ρ ∘ e.symm, (sat_rename ..).mpr (by simpa only [he, ← satT_covariant] using hΓ), by
+      simpa only [List.forall_mem_map, GroundBound.holds_map, he] using hb⟩
+  refine ⟨FTree.toTree ∘ σ ∘ e, fun v => ⟨_, rfl⟩, ?_, ?_⟩
+  · exact (satT_covariant ..).mpr ((sat_rename e (FTree.toTree ∘ σ) Γ).mp hσ)
+  · exact fun b hm => hB (b.map e) (List.mem_map.mpr ⟨b, hm, rfl⟩)
 
 end Pinning
 
-/-- Finite bound pinning is a theorem, with no restriction
-on the ambient variable carrier. Only the system and list of bounds are finite. -/
-theorem finiteBoundPinning [NeZero n] {V : Type*} (χ : List (LitT n V)) : FiniteBoundPinning χ := by
+/-- Every flat system satisfies `FiniteBoundPinning`, with no finiteness assumption on the ambient
+variable carrier `V` (only the constraint list and bound list are finite). -/
+theorem finiteBoundPinning {V : Type*} (χ : List (LitT n V)) : FiniteBoundPinning χ := by
   classical
   intro hf B hs
-  let S : Finset V := (χ.flatMap Pinning.vars ++ B.map GroundBound.var).toFinset
+  let S : Finset V := (χ.flatMap LitT.vars ++ B.map GroundBound.var).toFinset
   let W := Option {v // v ∈ S}
   let tag : V → W := fun v => if h : v ∈ S then some ⟨v, h⟩ else none
-  let pull (ρ : V → DeciNSSE.Tree n) : W → DeciNSSE.Tree n := fun w =>
-    match w with
-    | none => DeciNSSE.Tree.bot
+  let pull (ρ : V → Tree n) : W → Tree n
+    | none => Tree.bot
     | some v => ρ v.val
-  have htag (ρ : V → DeciNSSE.Tree n) (v : V) (hv : v ∈ S) : pull ρ (tag v) = ρ v := by
+  have htag (ρ : V → Tree n) (v : V) (hv : v ∈ S) : pull ρ (tag v) = ρ v := by
     simp [pull, tag, hv]
-  have hvar {l : LitT n V} (hl : l ∈ χ) {v : V} (hv : v ∈ Pinning.vars l) :
-      v ∈ S := by
+  have hvar {l : LitT n V} (hl : l ∈ χ) {v : V} (hv : v ∈ l.vars) : v ∈ S := by
     simp only [S, List.mem_toFinset, List.mem_append]
     exact Or.inl (List.mem_flatMap.mpr ⟨l, hl, hv⟩)
   have hbvar {b : GroundBound n V} (hb : b ∈ B) : b.var ∈ S := by
     simp only [S, List.mem_toFinset, List.mem_append]
     exact Or.inr (List.mem_map.mpr ⟨b, hb, rfl⟩)
   let χ' := χ.map (LitT.map tag)
-  let B' : List (GroundBound n W) := B.map fun b => ⟨tag b.var, b.lower, b.tree⟩
-  have hsat (ρ : V → DeciNSSE.Tree n) (hρ : SatT (fun _ => false) ρ χ) :
-      SatT (fun _ => false) (pull ρ) χ' := by
-    intro l hl
-    obtain ⟨l0, hl0, rfl⟩ := List.mem_map.mp hl
-    rw [holdsT_map]
-    exact (Pinning.holds_congr _ l0 (fun v hv => htag ρ v (hvar hl0 hv))).mpr (hρ l0 hl0)
-  have hf' : SatisfiableIn FiniteTop (fun _ => false) χ' := by
+  let B' : List (GroundBound n W) := B.map (GroundBound.map tag)
+  have hsat (ρ : V → Tree n) (hρ : SatT (fun _ => false) ρ χ) :
+      SatT (fun _ => false) (pull ρ) χ' :=
+    (satT_map ..).mpr fun l hl =>
+      (holdsT_congr _ l fun v hv => htag ρ v (hvar hl hv)).mpr (hρ l hl)
+  have hf' : SatisfiableIn IsFinite (fun _ => false) χ' := by
     obtain ⟨ρ, hc, ht⟩ := hf
     refine ⟨pull ρ, ?_, hsat ρ ht⟩
-    intro w
-    cases w with
-    | none => exact ⟨.bot, rfl⟩
-    | some v => exact hc v.val
+    rintro (_ | v)
+    · exact ⟨.bot, rfl⟩
+    · exact hc v.val
   obtain ⟨ρ, ht, hb⟩ := hs
   have hb' : ∀ b ∈ B', b.Holds (fun _ => false) (pull ρ) := by
+    simp only [B', List.forall_mem_map, GroundBound.holds_map]
     intro b hm
-    obtain ⟨b0, hm0, rfl⟩ := List.mem_map.mp hm
-    simpa only [GroundBound.Holds, htag ρ b0.var (hbvar hm0)] using hb b0 hm0
+    simpa only [GroundBound.Holds, Function.comp_apply, htag ρ b.var (hbvar hm)] using hb b hm
   obtain ⟨τ, hc, ht, hbτ⟩ := Pinning.finiteBoundPinning_fintype χ' hf' B'
     ⟨pull ρ, hsat ρ ht, hb'⟩
-  refine ⟨τ ∘ tag, fun v => hc (tag v), ?_, ?_⟩
-  · intro l hl
-    exact (holdsT_map _ tag τ l).mp (ht _ (List.mem_map.mpr ⟨l, hl, rfl⟩))
-  · intro b hm
-    exact hbτ ⟨tag b.var, b.lower, b.tree⟩ (List.mem_map.mpr ⟨b, hm, rfl⟩)
+  refine ⟨τ ∘ tag, fun v => hc (tag v), (satT_map ..).mp ht, fun b hm => ?_⟩
+  exact (GroundBound.holds_map ..).mp (hbτ (b.map tag) (List.mem_map.mpr ⟨b, hm, rfl⟩))
 
 end DeciENSSE.Core.Full

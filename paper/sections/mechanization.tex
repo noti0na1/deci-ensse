@@ -1,51 +1,41 @@
 \section{Mechanization}
 \label{sec:mechanization}
 
-The Lean~4 development \citep{MouraUllrich21}, using Mathlib
-\citep{Mathlib20}, mechanizes every numbered result before \cref{sec:cx}
-and the supporting results in the appendices. This includes flattening,
-the transfers between tree classes, the reduction of covariant $\BF$ to
-$\BFT$, the hole bounds and their closed forms in the number of variables,
-countermodels, and the applications to constrained types. The paper and Lean
-follow the same proof routes. The complexity results and sharper bounds of
-\cref{sec:cx,app:cx} are outside the mechanized part.
+The decision procedures, counterexample bounds, and class transfers are formalized in Lean~4
+\cite{MouraUllrich21} with Mathlib \cite{Mathlib20} (both pinned to v4.36.0) at
+\url{https://github.com/noti0na1/deci-ensse}: 138 Lean files
+totaling roughly 30{,}600 lines, including about 4{,}160 lines of worked examples and
+6{,}520 lines of the tuple-hole library copied verbatim (namespace renamed) from
+\cite{Zhao26Sigma1}.
 
-The correspondence is recorded in \lean{DeciENSSE/Paper/*.lean}. Each result
-has a declaration in the namespace \lean{DeciENSSE.Paper}, with one entry per
-numbered item for multipart results. The contract described in
-\lean{scripts/README-contract.md} checks the paper labels, item numbers,
-result kinds, and declaration names. It rejects dangling or duplicate entries;
-strict mode also rejects missing required entries. The generated table in
-\cref{app:lean-map} lists the declarations and their statement-form notes.
-This check enforces the correspondence of names and items; reviewing the
-meaning of a Lean statement against the mathematical statement remains
-necessary.
+\subparagraph*{What is checked.}
+Across arbitrary, regular, and finite trees, for one constructor of any arity $n\ge0$ and
+variance over $\BFT$ and any covariant arity over $\BF$, the library provides premise-free
+decision procedures and correctness proofs for flat existential entailment, term-system
+entailment, constrained-type subsumption, and (via \cref{sec:complexity}) plain entailment.
+It mechanizes all witness bounds of \cref{sec:horn,sec:reading,sec:holes,sec:certificates,sec:general}
+($2^{E(v,h)}+1$ covariant, $2^{P(s)}$ general); \cref{thm:main} specializes them to binary
+covariant $f$. The unit reader of \CondU\ calls \texttt{DeciENSSE/Tuple} directly, and the
+marked descent extends its reverse-trie compression.
 
-The public existential-entailment procedures cover both signatures in all
-three tree classes, including arity zero. Each is a computable definition
-with a correctness theorem, without satisfiability premises. Decidability
-comes from bounded searches, rather than from a classical choice of answers.
-Plain entailment is obtained by taking no hidden variables. Flattening extends
-the procedures to finite type expressions. Classical reasoning is used in
-proofs of correctness and bounds; it does not replace these searches.
+\subparagraph*{Computability and audit.}
+All 25 public deciders are computable definitions with compiled IR, not
+\texttt{noncomputable} choices: after testing satisfiability, they search up to the proved
+bounds for \CondI, \CondU\ (general bound), and extracted holes ($2^{E(v,h)}$), or enumerate
+root labels at arity zero. Classical axioms enter only the soundness, completeness, and bound
+proofs; the deciders establish decidability in principle and return a Boolean without
+outputting a witness. The trusted base consists of trees, the subtype order, literals, the
+entailment and subsumption semantics, and plain entailment. On every build,
+\texttt{DeciENSSE/Audit.lean} verifies that every audited declaration (\cref{app:lean}) uses
+only Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice},
+\texttt{Quot.sound}) and that all 25 deciders are computable with compiled IR.
 
-The trusted statements are the tree semantics and order in
-\lean{DeciNSSE/Semantics/}, the syntax, satisfaction, and entailment relations
-in \lean{DeciENSSE/Semantics.lean}, the statements of the public deciders, and
-the contract statements themselves. The kernel checks their proofs. The only
-axioms used are \lean{propext}, \lean{Classical.choice}, and \lean{Quot.sound}.
-Executing compiled procedures also relies on the compiler. To build the
-library and check coverage and axioms, run from the repository root:
-\begin{lstlisting}
-lake build
-python3 scripts/contract.py --strict --axioms
-\end{lstlisting}
-The second command checks every contract declaration against this axiom list.
-
-The representation conventions are few: finite variable carriers and sum
-types for visible and hidden variables, lists of literals, finite graphs for
-regular trees and finite terms for finite trees, optional subtrees, and
-default letters for total hierarchy constructions. \Cref{app:lean} describes
-these conventions and the module layout. They change the representation of
-the statements, not the proof routes. The artifact is included in
-\anon[the supplementary material]{\url{https://github.com/noti0na1/deci-ensse}}.
+\subparagraph*{Paper-only statements.}
+Running-time and complexity results are proved on paper: polynomial-time satisfiability and
+local checks, \cref{thm:nexp,cor:conexp}, and the complexity remarks of \cref{sec:general}
+(including arity zero). Plain-entailment hardness is cited from \cite{NSSE26} (only the
+embedding is mechanized here), and \cref{cor:long} composes a mechanized length equivalence
+here with a mechanized family of \cite{NSSE26}. The hand calculations of \cref{ex:hole},
+isolated failures (\cref{app:horn}), and non-regular dead language (\cref{app:general}) are
+on paper. While the covariant main text drops self-events, the mechanization retains them
+uniformly and proves they never fire at covariant variance (\cref{app:lean}).

@@ -1,0 +1,48 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=9mm,y=6.5mm,
+  txt/.style={font=\footnotesize, inner sep=1.5pt},
+  nd/.style={circle,draw,fill=white,inner sep=1.5pt},
+  mnd/.style={circle,draw,fill=black!65,inner sep=2pt}]
+  % right trie
+  \node[nd] (root) at (10,0) {};
+  \node[txt, right] at (root.east) {$\eps$};
+  \node[nd] (y) at (8.2,0) {};
+  \node[txt, below] at (y.south) {$1$};
+  \node[mnd] (xy) at (6.2,1) {};
+  \node[txt, anchor=west] at (6.35,1.2) {$01$};
+  \node[nd] (zy) at (6.2,-1) {};
+  \node[txt, anchor=west] at (6.35,-1.2) {$11$};
+  \draw[very thick] (y) -- node[txt, above] {$1$} (root);
+  \draw[very thick] (xy) -- node[txt, above right] {$0$} (y);
+  \draw[very thick] (zy) -- node[txt, below right] {$1$} (y);
+  % left tries
+  \node[nd] (cxy) at (4,2) {};
+  \node[txt, left] at (cxy.west) {$001$};
+  \node[nd] (dxy) at (4,0.2) {};
+  \node[txt, left] at (dxy.west) {$101$};
+  \node[nd] (ezy) at (4,-1) {};
+  \node[txt, left] at (ezy.west) {$011$};
+  \draw[thick] (cxy) -- node[txt, above] {$0$} (xy);
+  \draw[thick] (dxy) -- node[txt, below] {$1$} (xy);
+  \draw[thick] (ezy) -- node[txt, above] {$0$} (zy);
+  % annotations
+  \draw[densely dashed, black!35] (6.2,-1.65) -- (6.2,1.65);
+  \node[txt] (mc) at (6.2,2.5) {marked cut};
+  \draw[->, densely dotted] (mc) -- (xy);
+  \node[txt] at (4.3,-2.1) {left pieces};
+  \node[txt] at (8.3,-2.1) {right pieces};
+  % the two marked words
+  \node[txt, anchor=west] at (-0.6,1.4) {$\cdots 0\,\big|\,01\,\mu\cdots$};
+  \node[txt, anchor=west] at (-0.6,0.4) {$\cdots 1\,\big|\,01\,\mu\cdots$};
+\end{tikzpicture}
+\caption{One level of the marked descent (\cref{lem:marked}), read left to right toward the
+root $\eps$. Two marked cuts with equal rests sit in blocks with contents $001$ and $101$ at
+distance $2$ from their right ends, followed by the same marker $\mu$ and identical remaining
+blocks. Splitting every content at distance $2$ from its right end (dashed vertical line)
+compresses all right pieces on one shared reverse trie (thick) and each right piece's left
+pieces on a separate trie (thin), so loop deletion never crosses the split. Both marked cuts
+thus arrive at the start of the same compressed right piece with equal rests and original
+states, while suffix equality and distinctness are preserved as in \cite{Zhao26Sigma1}.}
+\label{fig:trie}
+\end{figure}

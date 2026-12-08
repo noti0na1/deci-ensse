@@ -1,323 +1,493 @@
-# Decidability of existential non-structural subtype entailment
+# Decidability of Existential Non-Structural Subtype Entailment
 
-**Existential non-structural subtype entailment is decidable for bottom, top
-and one constructor of any finite arity and any variance, and for bottom and
-one covariant constructor of any finite arity, over arbitrary, regular and
-finite trees.** This repository gives a self-contained proof in
-[Lean 4](https://lean-lang.org/) with
-[Mathlib](https://github.com/leanprover-community/mathlib4), with computable
-decision procedures for every signature and tree class, including arity zero.
+This repository contains a self-contained [Lean 4](https://lean-lang.org/) formalization (with
+[Mathlib](https://github.com/leanprover-community/mathlib4)) proving that **existential
+non-structural subtype entailment is decidable**—resolving a problem in subtype constraint theory
+that has been open since 1996.
 
-Existential entailment `φ ⊨ ∃ z̄. ψ` asks whether every solution of a finite
-conjunction `φ` of subtype constraints extends, by some choice of trees for the
-*hidden* variables `z̄`, to a solution of a second conjunction `ψ`. The
-variables of `φ` are *visible*; `ψ` may mention both kinds. Each decider below
-(namespace `DeciENSSE`) has a correctness theorem without premises, named by
-appending `_correct`.
+The proof covers a single type constructor `f` of any finite arity `n ≥ 0` and any variance
+(including the function arrow `→`, which is contravariant in its domain and covariant in its
+codomain) together with least and greatest types `⊥` and `⊤`, as well as the top-free covariant
+signature `{⊥, f}`, interpreted over **arbitrary**, **regular**, and **finite** trees. It yields
+computable, axiom-audited decision procedures for:
 
-| Signature | Variance of `f` | Tree classes | Deciders |
-| --- | --- | --- | --- |
-| `{⊥, f, ⊤}`, arity `n ≥ 0` | any `c : Fin n → Bool` | arbitrary, regular, finite | `decideExistsEntails`, `decideExistsEntailsReg`, `decideExistsEntailsFin` |
-| `{⊥, f}`, arity `n ≥ 0` | covariant | arbitrary, regular, finite | `decideExistsEntailsTopFree`, `decideExistsEntailsTopFreeReg`, `decideExistsEntailsTopFreeFin` |
+- **Existential subtype entailment** on flat constraints and arbitrary nested type expressions;
+- **Semantic subsumption of constrained type schemes** (Trifonov and Smith 1996);
+- **Plain non-structural subtype entailment** (Rehof 1996) as a zero-hidden-variable corollary;
+- **Singly exponential counterexample words** witnessing every failed entailment.
 
-These deciders take flat constraints. Constraints between arbitrary type
-expressions are decided by `decideExistsEntailsTerm` and its five variants, and
-subsumption of constrained type schemes by `decideSubsumes` and its five
-variants, for the same signatures, variances and tree classes.
-
-**Why it matters.** Type inference with subtyping produces *constrained types*
-`∀ᾱ. C ⇒ τ`, and practical systems simplify their constraints. Semantic
-subsumption between constrained types in the sense of Trifonov and Smith (1996)
-is, with the quantified variables renamed apart, an existential entailment,
-
-```text
-∀ᾱ. C₁ ⇒ τ₁  ≤  ∀β̄. C₂ ⇒ τ₂      iff      C₂ ⊨ ∃ᾱ. (C₁ ∧ τ₁ ≤ τ₂),
-```
-
-and replacing a system `C(x̄, z̄)` by `D(x̄, k̄)`, where `x̄` remain observable,
-is correct when `C ⊨ ∃k̄. D` and `D ⊨ ∃z̄. C`. Read as an inclusion of projected
-solution sets, the problem is also called *restricted entailment* (Flanagan and
-Felleisen 1999; Su and Aiken 2001). For non-structural subtyping it has been
-open since 1996. The arrow is the binary constructor with a contravariant
-domain, so the theorem covers subsumption of constrained types over `⊥`, `→`
-and `⊤`, with no restriction on the polarity of the variables;
-[Subsumption.lean](DeciENSSE/Subsumption.lean) proves the formula above, with
-contexts, and decides subsumption.
-
-**Plain entailment as a corollary.** Non-structural subtype entailment (NSSE),
-`φ ⊨ x ≤ y`, is the case with no hidden variables and the consequent `x ≤ y`.
-[NSSE.lean](DeciENSSE/NSSE.lean) defines `decideEntails`, `decideEntailsReg`
-and `decideEntailsFin` with the same names and types as the three deciders of
-[deci-nsse](https://github.com/noti0na1/deci-nsse), in namespace `DeciENSSE`.
-They call the existential deciders through `nsse_iff_ensse` and its two
-variants and use no NSSE decision procedure. The same file decides plain
-entailment over trees without top for a covariant constructor.
-
-The library `DeciNSSE` is shared with deci-nsse and keeps its names: trees,
-constraints, satisfiability, readers, holes, the block hierarchy, the
-elementary hole bound and the rejected-tail decision. Its NSSE-only parts
-(monitor deciders, solver, certificates, countermodels, complexity) remain in
-deci-nsse. The existential proof is the library `DeciENSSE`.
-
-The paper
+The companion paper
 [*Existential Subtype Entailment Is Decidable for Non-Structural Subtyping*](paper/main.pdf)
-explains the mathematical proof in detail, with its complexity bounds and
-applications. It is an unpolished write-up; its LaTeX sources are in
-[paper](paper). The paper and the formal proof follow the same routes. Each
-theorem, lemma, proposition and corollary of the paper outside its complexity
-section has a Lean declaration in [DeciENSSE/Paper](DeciENSSE/Paper), named
-after its label, as do several definitions and examples, and
-[scripts/contract.py](scripts/contract.py) checks this correspondence (see
-[scripts/README-contract.md](scripts/README-contract.md)); the appendix of the
-paper lists it in a generated table. The section on complexity and sharper
-bounds, with its appendix, is the part of the paper that is not mechanized.
+(sources in [paper/](paper)) presents the proof in detail for a binary covariant constructor,
+summarizes the general results formalized here, and proves matching complexity bounds on paper.
 
-## The problem
+---
 
-### Trees and the order
+## Table of Contents
 
-Labels are ordered `⊥ < f < ⊤`. A tree `DeciNSSE.Tree n` labels paths over
-`Fin n`: the root exists, and exactly the constructor nodes have `n` children.
-Trees may be infinite. A variance `c : Fin n → Bool` makes argument `i`
-covariant (`false`) or contravariant (`true`), and `polarity c w` is the parity
-of the contravariant letters of a path `w`. The order `Tree.Le c` compares the
-labels at every path present in both trees, reversed at odd polarity; it is the
-greatest relation with (`Characterization.treeLe_eq_gfp`)
+- [What Is the Problem?](#what-is-the-problem)
+  - [Non-Structural Subtyping on Trees](#non-structural-subtyping-on-trees)
+  - [Existential Subtype Entailment](#existential-subtype-entailment)
+  - [Why It Matters](#why-it-matters)
+  - [ENSSE vs. Plain Entailment (NSSE)](#ensse-vs-plain-entailment-nsse)
+  - [Three Tree Classes and Two Signatures](#three-tree-classes-and-two-signatures)
+- [High-Level Idea of the Proof](#high-level-idea-of-the-proof)
+  - [Proof Roadmap](#proof-roadmap)
+  - [1. Trees as Leaf Cones and Three Single-Seed Conditions](#1-trees-as-leaf-cones-and-three-single-seed-conditions)
+  - [2. Finite Automata and Mixed-Variance Self-Events](#2-finite-automata-and-mixed-variance-self-events)
+  - [3. Turning Failures into Automaton Holes](#3-turning-failures-into-automaton-holes)
+  - [4. Shortening Holes to Singly Exponential Length](#4-shortening-holes-to-singly-exponential-length)
+  - [5. Transferring to Regular Trees, Finite Trees, and Top-Free Types](#5-transferring-to-regular-trees-finite-trees-and-top-free-types)
+  - [6. General Type Expressions, Subsumption, and Plain Entailment](#6-general-type-expressions-subsumption-and-plain-entailment)
+- [Main Formal Results and API](#main-formal-results-and-api)
+- [Witness Bounds, Complexity, and Scope](#witness-bounds-complexity-and-scope)
+- [Building and Checking](#building-and-checking)
+- [Repository Layout](#repository-layout)
+- [Relation to Previous Work](#relation-to-previous-work)
+- [Paper and License](#paper-and-license)
+
+---
+
+## What Is the Problem?
+
+### Non-Structural Subtyping on Trees
+
+In languages with subtyping and recursive types, types can be modeled as (possibly infinite) trees
+built from three kinds of nodes:
+
+- a least type `⊥` ("bottom" / empty / never),
+- a greatest type `⊤` ("top" / any), and
+- an `n`-ary type constructor `f(a₁, …, aₙ)` (for example, function types `a → b` have `n = 2`).
+
+Each argument position `i` of `f` has a **variance**—either **covariant** (preserving subtype order,
+like a function's return type) or **contravariant** (reversing subtype order, like a function's
+argument type). Formally, a variance is a map `c : Fin n → Bool`, with `false` for covariant and
+`true` for contravariant; the function arrow is `n = 2` with `c = ![true, false]`.
+
+The subtype order `t ≤ u` is the greatest relation satisfying, at the root:
 
 ```text
-⊥ ≤ t ≤ ⊤                 for every tree t
-f(a) ≤ f(b)               iff a(i) ≤ b(i) when c(i) = false
-                          and b(i) ≤ a(i) when c(i) = true
+t ≤ u   ⟺   t = ⊥,  or  u = ⊤,  or  t = f(a₁, …, aₙ), u = f(b₁, …, bₙ) and for every i:
+                                      aᵢ ≤ bᵢ   if position i is covariant,
+                                      bᵢ ≤ aᵢ   if position i is contravariant.
 ```
 
-The order is *non-structural*: `⊥ ≤ f(a) ≤ ⊤` although the extreme trees have
-only a root. The arrow is `n = 2` with `c = ![true, false]`. See the
-[deci-nsse README](https://github.com/noti0na1/deci-nsse) for more detail.
+Equivalently, `t ≤ u` compares node labels `⊥ < f < ⊤` at every path present in both trees,
+reversing the comparison whenever the path crosses an odd number of contravariant edges.
 
-### Constraints, visible and hidden variables
+The order is called **non-structural** because `⊥ ≤ f(a₁, …, aₙ) ≤ ⊤` relates trees of *different
+shapes*: a single leaf `⊥` or `⊤` sits below or above an arbitrarily deep tree `f(…)`. (By contrast,
+*structural* subtyping only relates trees that have the exact same branching skeleton.)
 
-A conjunction `EConstraint n k` is a list of literals `ELit n k` over the
-variables `V k = Fin k`, of five forms:
+### Existential Subtype Entailment
 
-| Literal | Lean | Holds under `ρ` when |
+Suppose we have two finite conjunctions of subtype constraints:
+
+- an **antecedent** `φ` over a set of **visible** variables `x̄`, and
+- a **consequent** `ψ` over both the visible variables `x̄` and a set of **hidden** (existentially
+  quantified) variables `z̄`.
+
+**Existential subtype entailment**, written `φ ⊨ ∃ z̄. ψ`, asks:
+
+> *Does every assignment of trees to the visible variables `x̄` that satisfies `φ` extend—by some
+> choice of trees for the hidden variables `z̄`—to an assignment satisfying `ψ`?*
+
+Two special cases are immediate:
+
+- If `φ` has no solutions, `φ ⊨ ∃ z̄. ψ` holds vacuously.
+- **Plain subtype entailment** (`φ ⊨ x ≤ y`) is the special case with no hidden variables (`z̄`
+  empty) and consequent `x ≤ y`.
+
+### Why It Matters
+
+Type inference for languages with subtyping produces **constrained type schemes** of the form
+`∀ᾱ. C ⇒ τ`, meaning "all types `τ` whose variables satisfy the constraint set `C`." To simplify
+inferred constraints or check whether one polymorphic type scheme is more general than another
+(**semantic subsumption**, Trifonov and Smith 1996), one must compare the sets of instances of two
+schemes. Once bound variables are renamed apart, scheme subsumption reduces directly to existential
+entailment:
+
+```text
+∀ᾱ. C₁ ⇒ τ₁  ≤  ∀β̄. C₂ ⇒ τ₂     ⟺     C₂ ⊨ ∃ᾱ. (C₁ ∧ τ₁ ≤ τ₂)
+```
+
+(with typing contexts compared contravariantly when present; see
+[Subsumption.lean](DeciENSSE/Subsumption.lean)).
+
+Likewise, simplifying an internal constraint system `C(x̄, z̄)` to a smaller system `D(x̄, k̄)` over
+observable variables `x̄` is sound and complete precisely when `C ⊨ ∃k̄. D` and `D ⊨ ∃z̄. C`—also
+known as **restricted entailment** (Flanagan and Felleisen 1999; Su and Aiken 2001). Because `→` is
+a binary constructor with contravariant domain and covariant codomain, our main theorem decides
+constrained-type subsumption over `{⊥, →, ⊤}` with no polarity restrictions on variables.
+
+### ENSSE vs. Plain Entailment (NSSE)
+
+At first glance, existential entailment (ENSSE) might look like a mild extension of plain
+non-structural subtype entailment (NSSE, `φ ⊨ x ≤ y`). In reality, adding existentially quantified
+hidden variables changes both what the problem expresses and how it must be solved:
+
+| Aspect | Plain NSSE (`φ ⊨ x ≤ y`) | Existential ENSSE (`φ ⊨ ∃ z̄. ψ`) |
 | --- | --- | --- |
-| `x ≤ y` | `.le x y` | `Tree.Le c (ρ x) (ρ y)` |
-| `x ≤ f(a)` | `.leF x a` | `Tree.Le c (ρ x) (Tree.node (ρ ∘ a))` |
-| `f(a) ≤ x` | `.fLe a x` | `Tree.Le c (Tree.node (ρ ∘ a)) (ρ x)` |
-| `x = ⊥` | `.eqBot x` | `ρ x = Tree.bot` |
-| `x = ⊤` | `.eqTop x` | `ρ x = Tree.top` |
+| **Consequent** | A single inequality `x ≤ y` (no hidden variables) | An arbitrary constraint system `ψ` with hidden variables `z̄` |
+| **Splitting conjunctions** | `φ ⊨ ψ₁ ∧ ψ₂` splits into independent queries `φ ⊨ ψ₁` and `φ ⊨ ψ₂` | Does **not** split: one witness `z̄` must satisfy every literal of `ψ` simultaneously |
+| **Expressiveness** | Checks a finite set of direct inequalities on visible variables | A single hidden variable can encode an *infinite* family of visible constraints |
+| **Finite trees** | `x ≤ y` is always finitely satisfiable (`x = y = ⊥`), so finite and arbitrary NSSE agree whenever `φ` is finitely satisfiable | `ψ` can fail to have a finite solution on its own (e.g., `true ⊨ ∃z. z = f(z)` holds on regular/arbitrary trees but fails on finite trees) |
+| **Applications** | Checking a single subtype implication | Semantic subsumption of constrained type schemes and constraint simplification |
+| **Failure witness & proof** | A single path `w` violating `x ≤ y` (pure reader holes via spine monitors in `deci-nsse`) | Three conditions **(I0)**, **(U)**, **(II)**; condition **(II)** needs a **two-word hole** `(u, t)` with a *positive* head match, plus self-events, marked descent, and factor-deletion pumping |
 
-Here `a : Fin n → V k` selects the child variables, and `ESat c ρ φ` says that
-`ρ` satisfies every literal of `φ`. Unlike the flat literals `Lit` of
-deci-nsse, the variable inequality `x ≤ y` is primitive; in a consequent it
-relates visible and hidden variables.
+To see the expressiveness jump concretely, consider a binary covariant constructor `f` and the
+three-literal consequent:
 
-The antecedent `φ : EConstraint n k` has the `k` visible variables. The
-consequent `ψ : EConstraint n (k + h)` has the visible variables first and then
-`h` hidden ones: the visible `x` is `Fin.castAdd h x` and the hidden `z` is
-`Fin.natAdd k z`. With `join ρ σ` combining the two assignments in this order,
+```text
+ψ  =  (x ≤ z) ∧ (z ≤ y) ∧ (z ≤ f(z, z))       (x, y visible; z hidden)
+```
+
+What does `∃z. ψ` require of `x` and `y`?
+
+1. The self-bound `z ≤ f(z, z)` forces `z` to contain **no `⊤` anywhere**, and forces every subtree
+   of `z` to sit below `z` itself.
+2. Combining this with `x ≤ z ≤ y`, a witness `z` exists **if and only if** `x` is top-free and
+   **every subtree of `x` is a subtype of `y`** (`Examples.shift_iff_subtrees_full` in
+   [Examples/ShiftClosure.lean](DeciENSSE/Examples/ShiftClosure.lean)).
+
+So a single hidden variable encodes an *infinite* family of plain inequalities, and the required
+witness `z` depends on the entire infinite structure of `x`:
+
+- `x ≤ y` does **not** entail `∃z. ψ`: take `x = y = f(f(⊥, f(⊥, ⊥)), ⊥)`—its subtree `f(⊥, ⊥)` is
+  not below `y` (`Examples.subtree_not_entails`).
+- `x ≤ y ∧ x ≤ f(x, b) ∧ b = ⊥` **does** entail `∃z. ψ`, witnessed by `z = x`
+  (`Examples.subtree_entails`).
+
+Three further obstacles shape the proof (shared with or amplified beyond NSSE):
+
+1. **Fixed finite arity.** Unlike feature trees (where one can always invent a fresh record field),
+   a constructor of fixed arity `n` forces paths to share directions and collide along a finite
+   alphabet.
+2. **Mixed variance.** Contravariant edges flip `⊥` and `⊤`, allowing a single path to interact with
+   its own suffixes after an odd number of polarity flips.
+3. **Right at the edge of undecidability.** The full first-order theory of non-structural subtyping
+   is already undecidable over `{⊥, f}` (Su et al. 2002); existential entailment sits right inside
+   the decidable frontier (one `∀∃` quantifier alternation over conjunctions).
+
+Why NSSE's proof does not carry over directly: in plain NSSE, falsifying `φ ⊨ x ≤ y` only asks for
+a path `w` where `x` exceeds `y`, which `deci-nsse` reduces to purely negative reader holes via
+spine monitors. In ENSSE, a visible solution of `φ` can fail to extend to `ψ` even when no single
+visible inequality is violated, because `ψ` triggers an internal clash or cross-variable derivation
+through `z̄`. That forces the move from spine monitors to the three-condition Horn decomposition,
+two-word holes with a positive head condition, and marked trie compression described below.
+
+### Three Tree Classes and Two Signatures
+
+Every problem in this repository is solved across **three tree classes** (with both visible and
+hidden variables ranging over the same class) and **two signatures**:
+
+| Tree class | Description | Lean representation |
+| --- | --- | --- |
+| **Arbitrary** | All finite and infinite trees | `Tree n` |
+| **Regular** | Trees with finitely many distinct subtrees (recursive types) | Unfoldings of `RGraph n` |
+| **Finite** | Trees with finitely many nodes (non-recursive types) | Images of `FTree n` |
+
+| Signature | Allowed labels | Variance of `f` | Tree domain |
+| --- | --- | --- | --- |
+| **Full** `{⊥, f, ⊤}` | `⊥`, `f`, `⊤` | Any `c : Fin n → Bool` | Arbitrary, regular, or finite |
+| **Top-free** `{⊥, f}` | `⊥`, `f` (no `⊤`) | Covariant (`c = fun _ => false`) | Top-free arbitrary, regular, or finite |
+
+Note that `{⊥, f}` is *not* merely `{⊥, f, ⊤}` with `x = ⊤` disallowed in constraints: for example,
+`true ⊨ ∃z̄. x ≤ f(z̄)` holds over top-free trees (choose the children of `x`, or `⊥` if `x = ⊥`),
+yet fails over `{⊥, f, ⊤}` when `x = ⊤`. The signature `{⊥, f}` with contravariant arguments is
+outside the scope of this repository, because `⊥` at odd polarity acts like `⊤` and breaks the
+covariant top-freeness guard (`y = ⊤ → ⊥` satisfies `y ≤ y → y`; see
+`Examples.gadget_needs_covariance`).
+
+---
+
+## High-Level Idea of the Proof
+
+### Proof Roadmap
+
+The core engine solves **flat existential entailment over `{⊥, f, ⊤}` on arbitrary trees**, and
+every other variant reduces cleanly to it:
+
+```text
+  Constrained Type Subsumption  (∀ᾱ. C₁ ⇒ τ₁  ≤  ∀β̄. C₂ ⇒ τ₂)
+                 │  rename bound variables apart; compare contexts contravariantly
+                 ▼
+  Existential Entailment on Nested Type Expressions  (φ ⊨ ∃ z̄. ψ)
+                 │  flatten subexpressions into fresh variables (linear size)
+                 ▼
+  Flat Existential Entailment over {⊥, f} or {⊥, f, ⊤}
+                 │  • {⊥, f} → {⊥, f, ⊤}: add visible & hidden top-freeness guards
+                 │  • regular / finite → arbitrary: two-observation pinning & medians
+                 ▼
+  Arbitrary-Tree Entailment over {⊥, f, ⊤}  (satisfiable φ, ψ; arity n ≥ 1)
+                 │  leaf cones + unary Horn duality
+                 ▼
+        ┌────────┴────────┬──────────────────────┐
+        ▼                 ▼                      ▼
+   Condition (I0)    Condition (U)         Condition (II)
+  (forced atoms)   (hidden clashes)      (derived visible atoms)
+        │                 │                      │
+        ▼                 ▼                      ▼
+  Product DFA       1-word unit reader     Extracted 2-word instance
+  (short path)      (Tuple hole bound)     • non-mortal: rays, breakers, pump
+                                           • mortal: dead-end + marked descent
+        │                 │                      │
+        └─────────────────┴──────────────────────┘
+                          │
+                          ▼
+        Singly exponential witness bound  ⇒  Computable finite search
+```
+
+(At arity `n = 0`, the only trees are the three leaves `⊥ < f() < ⊤`, so
+[Core/Nullary.lean](DeciENSSE/Core/Nullary.lean) decides entailment directly by enumerating
+assignments.)
+
+### 1. Trees as Leaf Cones and Three Single-Seed Conditions
+
+For positive arity `n ≥ 1`, normalize each tree by swapping `⊥` and `⊤` at every path that crosses
+an odd number of contravariant positions. A tree is then uniquely determined by two
+extension-closed sets of paths called its **leaf cones**:
+
+- its **`⊤`-cone**: all paths having a normalized `⊤`-labeled prefix;
+- its **`⊥`-cone**: all paths having a normalized `⊥`-labeled prefix.
+
+Moving *up* in the subtype order `Tree.Le c` simply enlarges the `⊤`-cone and shrinks the `⊥`-cone.
+Think of an **atom** `(x, s, w)` as the assertion "path `w` lies in variable `x`'s cone of sign `s`"
+(`+` for `⊤`, `-` for `⊥`). Every flat constraint system translates faithfully into a **unary
+Horn theory** on atoms:
+
+- `x ≤ y` copies atoms from `x` to `y` (for sign `+`) and from `y` to `x` (for sign `-`);
+- `x ≤ f(a)` and `f(a) ≤ x` push or pop a single direction `i ∈ Fin n` at the front of `w`;
+- `x = ⊥` and `x = ⊤` assert constant root facts or forbid opposite-sign roots;
+- consistency forbids any variable from holding both signs at the same path.
+
+Because Horn closures are built inductively from single "seeds" and colliding derivations merge by
+sign duality, existential entailment between two satisfiable systems `φ` and `ψ` decomposes into
+**three single-seed conditions** (`Core.Mixed.existsEntailsT_iff_conditions`,
+[Core/Mixed/Horn/](DeciENSSE/Core/Mixed/Horn)):
+
+1. **(I0) Forced atoms:** Every visible atom forced by `ψ` alone is already forced by `φ`.
+2. **(U) No hidden clashes:** Starting from any single visible atom that is *live* (realizable by
+   some solution of `φ`), `ψ` never derives a contradiction (a forbidden root).
+3. **(II) Closure containment:** Starting from any visible atom live in `φ`, every visible atom
+   derived by `ψ` already lies in that seed's closure under `φ`.
+
+### 2. Finite Automata and Mixed-Variance Self-Events
+
+How do we decide properties of infinite families of paths in this unary Horn theory?
+
+Split each variable `x` into two signed copies `(x, +)` and `(x, -)`. The copy/push/pop rules form a
+covariant pushdown system whose derivations along any word `w` factor through a "lowest point" and
+are captured by two finite powerset automata ([Core/Automata/](DeciENSSE/Core/Automata)):
+
+- an **upper automaton** tracking which signed variables can reach a cut by popping along prefixes
+  of `w`;
+- a **lower automaton** tracking which signed variables are reached by pushing along suffixes of
+  `w`.
+
+Checking satisfiability of a system and checking condition **(I0)** reduce immediately to finite
+reachability on a product automaton ([Core/Mixed/Summaries/](DeciENSSE/Core/Mixed/Summaries)).
+
+Contravariance introduces a subtle phenomenon absent in the covariant case: a **self-event**. As a
+word `w` descends through contravariant edges, its sign flips, allowing a prefix of `w` to collide
+with a suffix of *the same word `w`* (two cuts whose upper summaries intersect after flipping signs).
+A single atom `(x, s, w)` can therefore be "dead" (unrealizable) not only by hitting a forbidden
+root, but also by triggering a self-event along `w`.
+
+### 3. Turning Failures into Automaton Holes
+
+Conditions **(U)** and **(II)** both ask whether there is a witness that reaches a bad state in `ψ`
+while dodging every blocking derivation in `φ`. This is formalized via **holes**:
+
+- **Condition (U) as a one-word hole** ([Core/Mixed/Unit/](DeciENSSE/Core/Mixed/Unit)):
+  A *structural reader* (from [DeciENSSE/Tuple/](DeciENSSE/Tuple)) is a finite automaton with safe
+  states, rejected states, and an admission relation between pairs of states. A *hole* is a tuple of
+  words that stay safe, end rejected, and never trigger an admitted comparison between cuts with
+  matching suffixes. Condition **(U)** fails if and only if a one-word **unit reader**—tracking the
+  upper summaries of `φ` and `ψ`, with self-events as admissions—has a hole.
+- **Condition (II) as a two-word hole** ([Core/Mixed/Extract/](DeciENSSE/Core/Mixed/Extract)):
+  Assuming (U) holds, condition **(II)** fails if and only if one of finitely many extracted
+  **two-word instances** (`Core.Words.TwoWordInstance`) has a hole—a pair of words `(u, t)`
+  (a safe **spine** `u` and a **target** `t`) such that:
+  1. `t` reaches a rejected cut (deriving a visible atom in `ψ`),
+  2. `u` and `t` share an aligned suffix satisfying a positive **head** relation (connecting the
+     chosen live seed in `φ` to the derivation in `ψ`), and
+  3. no admitted cross-comparison between `u` and `t`, and no self-event on `t`, occurs up to `t`'s
+     first rejected cut (ensuring the derived atom escapes `φ`'s closure).
+
+Every witness to a failure of (I0), (U), or (II) decodes directly into a concrete solution of `φ`
+that cannot be extended to `ψ` ([ExtractModel.lean](DeciENSSE/Core/Mixed/Extract/ExtractModel.lean),
+[Certificate.lean](DeciENSSE/Certificate.lean)).
+
+### 4. Shortening Holes to Singly Exponential Length
+
+Decidability comes from proving a **short-hole theorem**: whenever a hole exists, one exists within
+an explicit, singly exponential length bound in the number of variables (`v` visible, `h` hidden,
+`s = v + h`).
+
+- **Shortening (U)-words via action coding**
+  ([Core/Mixed/Unit/](DeciENSSE/Core/Mixed/Unit)):
+  The general tuple-hole theorem (`Tuple.Holes.exists_short_hole`) bounds the shortest hole in terms
+  of the reader's state count, its number of distinct **word actions** (state-to-state functions
+  induced by reading a word), and its **stopped depth** (maximum number of comparable suffix lengths
+  before forcing an admission).
+  - *Avoiding a doubly exponential blowup:* A powerset automaton on `N` signed variables has `2^N`
+    states, so naively it could have `(2^N)^(2^N)` distinct word actions. Because powerset
+    transitions distribute over unions, a word's action is completely determined by where it sends
+    the `N` **singletons** (plus one bit per variable for a latched flag)—leaving at most
+    `2^(O(N²))` distinct **action codes**.
+  - *Linear depth:* Charging distinct comparable suffix lengths to distinct signed consequent
+    variables bounds the stopped depth by `2s`.
+  - Together, these yield a singly exponential bound for condition **(U)**:
+    `unitBound v h ≤ 2^(2^11 · (s + 1)^4)`.
+
+- **Shortening two-word holes for (II)**
+  ([Core/Words/](DeciENSSE/Core/Words) and
+  [Core/Mixed/Extract/HoleBound/](DeciENSSE/Core/Mixed/Extract/HoleBound)):
+  Because two-word holes require a *positive* head match, they cannot be handled directly as pure
+  reader holes. Instead, the proof classifies the spine state `q = A.run u` at the end of `u` into
+  two cases (`Core.Words.TwoWordInstance.three_cases`):
+  - **Non-mortal spine** (`q` admits an infinite safe continuation):
+    - If `q` can reach a **branching** state (two distinct safe outgoing letters), a Fine–Wilf
+      periodicity argument builds a short "breaker" extension that avoids every blocking comparison
+      and completes the hole.
+    - Otherwise `q` is **thin**: all infinite safe continuations follow finitely many ultimately
+      periodic **rays**. In the purely periodic case, a **factor-deletion pump** cuts redundant
+      aligned loops from `(u, t)` while preserving the head event.
+    - Both subcases produce a hole of length **polynomial** in the automaton state counts—hence
+      singly exponential in `v` and `h`.
+  - **Mortal spine** (every continuation from `q` eventually hits an unsafe state):
+    1. Extend `(u, t)` by a common safe suffix until the spine reaches a safe **dead end** (where
+       every outgoing letter is unsafe).
+    2. Bound the dead-end depth linearly (`≤ 2v + 2s + 1`) by charging suffix lengths to signed
+       variables.
+    3. Run a **marked descent** ([Core/Words/Marked/](DeciENSSE/Core/Words/Marked)): compress both
+       words jointly on a shared reverse trie from `DeciENSSE.Tuple` while carrying a *mark* that
+       pins one chosen common suffix so the head match survives compression. Using singleton action
+       codes again keeps the compressed hole within `|u| + |t| ≤ 2^E(v, h)` for a quartic
+       polynomial `E`.
+
+Combining (I0), (U), and (II) yields a unified singly exponential **counterexample word** (`w` for
+(I0) or (U), and `u♯t` for an extracted hole) of length at most `2^(2^11 · (s + 1)^4)`—independent
+of arity and variance ([Bounds.lean](DeciENSSE/Bounds.lean),
+[Counterexamples.lean](DeciENSSE/Counterexamples.lean)).
+
+### 5. Transferring to Regular Trees, Finite Trees, and Top-Free Types
+
+Once arbitrary-tree entailment over `{⊥, f, ⊤}` is decided, three clean reductions handle the
+remaining tree classes and signature:
+
+- **Two-observation localization** ([ClassTransfer.lean](DeciENSSE/Core/Mixed/Classes/ClassTransfer.lean)):
+  Whenever a solution of `φ` fails to extend to `ψ`, its failure is already witnessed by **at most
+  two visible observations**, each equivalent to a finite ground bound (a finite-depth tree test).
+- **Regular trees = Arbitrary trees** ([Regular.lean](DeciENSSE/Core/Mixed/Classes/Regular.lean)):
+  Every satisfiable system together with finitely many ground bounds admits a regular solution, and
+  regular trees can be pinned by finite graph equations. Hence regular-tree and arbitrary-tree
+  entailment **always coincide** (`Core.Mixed.existsEntailsTReg_iff_existsEntailsT`).
+- **Finite trees via ranked compilation and tree medians**
+  ([Finite.lean](DeciENSSE/Core/Mixed/Classes/Finite.lean),
+  [FinitePinning.lean](DeciENSSE/Core/Mixed/Classes/FinitePinning.lean),
+  [Median.lean](DeciENSSE/Support/Median.lean)):
+  Any system that has *some* finite solution and is jointly satisfiable with finitely many ground
+  bounds admits a **finite** solution satisfying those bounds:
+  1. Pass to signed variables and compile the ground bounds into one-sided constructor constraints
+     over fresh variables—a *ranked extension* that introduces no cycle clashes.
+  2. Restore sign symmetry by taking the pointwise **median** of three finite assignments. The
+     median of three finite trees is still finite because beyond their maximal height, every branch
+     carries only extreme leaves (`⊥` or `⊤`).
+  Consequently, finite-tree entailment holds if and only if `φ` has no finite solution, or `ψ` has a
+  finite solution and arbitrary-tree entailment holds
+  (`Core.Mixed.existsEntailsTFin_iff_not_satFin_or`).
+- **Top-free covariant types `{⊥, f}` via guards** ([TopFree.lean](DeciENSSE/TopFree.lean)):
+  For a covariant constructor `f`, adding a fresh variable `g` constrained by `g ≤ f(g, …, g)` and
+  `x ≤ g` forces `x` to contain no `⊤`. In every tree class, every finite collection of top-free
+  trees has a common guard *inside that class* (`Ω = f(Ω, …, Ω)` for arbitrary and regular trees;
+  the full finite tree `T_K` of maximal height `K` for finite trees). Adding one **visible** guard
+  above all visible variables and one **hidden** guard above all hidden variables (hidden because it
+  is chosen after the visible trees) reduces `{⊥, f}` entailment directly to covariant `{⊥, f, ⊤}`
+  entailment in the same class (`TopFree.existsEntailsTIn_iff_gadget`).
+
+### 6. General Type Expressions, Subsumption, and Plain Entailment
+
+- **Flattening** ([Terms.lean](DeciENSSE/Terms.lean), [Flattening.lean](DeciENSSE/Flattening.lean)):
+  Arbitrary nested type expressions (`e ≤ e'` and `e = e'`) flatten to flat constraints by naming
+  every distinct non-variable subexpression with a fresh variable (visible in `φ`, hidden in `ψ`),
+  preserving entailment in every tree class closed under subexpression evaluation with linear size
+  overhead (at most 6 variable occurrences per input symbol).
+- **Constrained-type subsumption** ([Subsumption.lean](DeciENSSE/Subsumption.lean)):
+  A constrained type scheme `Scheme P T` carries constraints `constraints`, a finite typing context
+  `context` over program variables `P`, and a result type `type`, using `F ⊕ B` to keep free and
+  bound type variables disjoint. When `Dom Γ₁ ⊆ Dom Γ₂`, subsumption `S₁ ≤ S₂` translates directly
+  to `C₂ ⊨ ∃ ā₁. (C₁ ∧ τ₁ ≤ τ₂ ∧ ⋀_{v ∈ Dom Γ₁} Γ₂(v) ≤ Γ₁(v))` (`subsumesIn_iff`); otherwise it
+  reduces to unsatisfiability of `C₂` (`subsumesIn_iff_of_not_subset`).
+- **Plain entailment** ([NSSE.lean](DeciENSSE/NSSE.lean), [Plain.lean](DeciENSSE/Plain.lean)):
+  Plain NSSE (`φ ⊨ x ≤ y`) embeds directly as existential entailment with `h = 0` hidden variables
+  and consequent `x ≤ y` (`nsse_iff_ensse`), reusing the existential deciders without a separate
+  plain decision procedure.
+
+---
+
+## Main Formal Results and API
+
+Import `DeciENSSE` to access the full library. All public declarations live in namespace `DeciENSSE`.
+
+Every decider is a **computable** `@[instance_reducible] def` (not `instance`, to avoid typeclass
+ambiguity across closely related propositions—install locally with `letI` or pass directly to
+`@decide`). Each decider comes in **six variants**:
+
+- **Full signature `{⊥, f, ⊤}`** (any arity `n ≥ 0`, any variance `c : Fin n → Bool`): base
+  (arbitrary trees), `Reg` (regular trees), `Fin` (finite trees).
+- **Top-free signature `{⊥, f}`** (any arity `n ≥ 0`, covariant `f`, top-free trees): `TopFree`,
+  `TopFreeReg`, `TopFreeFin`.
+
+Every decider `<name>` is paired with a premise-free correctness theorem `<name>_correct` of the
+form `@decide _ (<name> …) = true ↔ <Semantics> …`.
+
+| Problem family | Base decider (arbitrary, `{⊥, f, ⊤}`) | Variants (6 each) | Module |
+| --- | --- | --- | --- |
+| **Flat existential entailment** | `decideExistsEntails` | `…`, `…Reg`, `…Fin`, `…TopFree`, `…TopFreeReg`, `…TopFreeFin` | [Main.lean](DeciENSSE/Main.lean) |
+| **Term-system existential entailment** | `decideExistsEntailsTerm` | `…`, `…Reg`, `…Fin`, `…TopFree`, `…TopFreeReg`, `…TopFreeFin` | [Flattening.lean](DeciENSSE/Flattening.lean) |
+| **Constrained-type subsumption** | `decideSubsumes` | `…`, `…Reg`, `…Fin`, `…TopFree`, `…TopFreeReg`, `…TopFreeFin` | [Subsumption.lean](DeciENSSE/Subsumption.lean) |
+| **Plain subtype entailment (NSSE)** | `decideEntails` | `…`, `…Reg`, `…Fin`, `…TopFree`, `…TopFreeReg`, `…TopFreeFin` | [NSSE.lean](DeciENSSE/NSSE.lean) |
+
+In addition, [Covariant.lean](DeciENSSE/Covariant.lean) provides the specialized covariant decider
+`decideExistsEntailsCovariant` (using the tighter covariant `(U)` bound), bringing the total to
+**25 audited computable deciders**.
+
+### Key Signatures
 
 ```lean
+-- Flat existential entailment over {⊥, f, ⊤} (arbitrary trees)
 def ExistsEntails {n k h : ℕ} (c : Fin n → Bool)
     (φ : EConstraint n k) (ψ : EConstraint n (k + h)) : Prop :=
   ∀ ρ, ESat c ρ φ → ∃ σ : V h → Tree n, ESat c (join ρ σ) ψ
-```
 
-A visible variable that does not occur in `φ` is unconstrained. Constraints
-`e ≤ e'` and `e = e'` between nested type expressions
-([Terms.lean](DeciENSSE/Terms.lean)) reduce to flat literals by naming every
-distinct nonvariable subexpression with a fresh variable, visible in `φ` and hidden
-in `ψ` ([Flattening.lean](DeciENSSE/Flattening.lean)). This preserves the
-answer in every tree class that contains the values of the subexpressions, in
-particular in all three classes below
-(`Flattening.existsEntailsTermIn_iff_flatten`), and the flat systems have at
-most six variable occurrences per symbol of the input
-(`Flattening.flatSize_flatten_le`).
-
-### Tree classes and vacuity
-
-| Class | Meaning | Lean values | Semantics |
-| --- | --- | --- | --- |
-| Arbitrary | all finite and infinite trees | `Tree n` | `ExistsEntails c φ ψ` |
-| Regular | finitely many distinct subtrees | unfoldings of `RGraph n` | `ExistsEntailsReg c φ ψ` |
-| Finite | finitely many nodes | images of `FTree n` | `ExistsEntailsFin c φ ψ` |
-
-In each class the visible and the hidden assignments both range over the
-class. If `φ` has no solution in the class, the entailment holds vacuously; if
-`φ` has one and `ψ` has none, it fails. The classes differ: for `n = 1`, the
-empty antecedent and the hidden equation `z = f(z)`, written as `z ≤ f(z)` and
-`f(z) ≤ z`, the entailment holds over arbitrary and regular trees, with the
-infinite tree `f(f(…))` as witness, and fails over finite trees
-(`Examples.unaryCycle_classes`; `Examples.cycle_classes` for every positive
-arity and variance).
-
-### An example
-
-Let `f` be binary and covariant, and take the consequent
-
-```text
-ψ = x ≤ z ∧ z ≤ y ∧ z ≤ f(z, z),      x, y visible, z hidden.
-```
-
-The literal `z ≤ f(z, z)` puts every subtree of `z` below `z`, so `∃z. ψ`
-holds exactly when every subtree of `x` lies below `y`: an infinite family of
-plain entailments, with a witness for `z` that depends on the solution. The
-antecedent `x ≤ y` does not entail it, as `x = y = f(f(⊥, f(⊥, ⊥)), ⊥)` shows;
-`x ≤ y ∧ x ≤ f(x, b) ∧ b = ⊥` entails it, with the witness `z = x`. Both claims
-are proved in [Examples/Public](DeciENSSE/Examples/Public.lean), as
-`Examples.subtree_not_entails` and `Examples.subtree_entails`, and over
-`{⊥, f}` as `Examples.subtree_not_entails_topFree` and
-`Examples.subtree_entails_topFree`. This is the running example of the paper;
-[Examples/ShiftClosure](DeciENSSE/Examples/ShiftClosure.lean) proves its
-characterizations by subtrees and by suffixes of constructor positions
-(`Examples.shift_iff_subtrees`, `Examples.shift_iff_suffixes`).
-
-### Two signatures
-
-Over `{⊥, f}` the trees have no label `⊤` and the constraints no literal
-`x = ⊤`: the syntax is `BFLit` and `BFConstraint` (embedded into the full
-syntax by `BFLit.toELit`), the order is covariant, and `ExistsEntailsTopFree`,
-`ExistsEntailsTopFreeReg` and `ExistsEntailsTopFreeFin` require both
-assignments to be `TopFree`. This is not the `{⊥, f, ⊤}` problem with `x = ⊤`
-left out: with `x` visible and `φ` empty, `∃z̄. x ≤ f(z̄)` holds over `{⊥, f}`
-(take the children of `x`, or `⊥` if `x = ⊥`) but fails over `{⊥, f, ⊤}` at
-`x = ⊤`. It reduces to the `{⊥, f, ⊤}` problem by the top-freeness gadget
-`v ≤ y_v ∧ y_v ≤ f(y_v, …, y_v)` on every variable
-([TopFree.lean](DeciENSSE/TopFree.lean)).
-
-Whether existential entailment over `{⊥, f}` is decidable when `f` has a
-contravariant argument is open. Then the sign of a leaf `⊥` depends on the
-polarity of its path, and the reduction of the covariant case to `{⊥, f, ⊤}`
-breaks down: `y ≤ f(y, …, y)` no longer forces `y` to be free of `⊤` (the arrow
-tree `y = ⊤ → ⊥` satisfies `y ≤ y → y`).
-
-## Formal statements
-
-Import `DeciENSSE` for the whole development. The names below are in namespace
-`DeciENSSE` with `open DeciNSSE`; arity and variable counts are inferred. The
-deciders are `@[instance_reducible] def`s rather than instances, since several
-decide related propositions; install one with `letI` or pass it to `@decide`.
-The module docstring of [Main.lean](DeciENSSE/Main.lean) contains a *proof
-map* from each decider to the theorems it rests on.
-
-### The six existential deciders
-
-```lean
--- {⊥, f, ⊤}: any arity n ≥ 0 and any variance c
 def decideExistsEntails {n k h : ℕ} (c : Fin n → Bool)
     (φ : EConstraint n k) (ψ : EConstraint n (k + h)) :
     Decidable (ExistsEntails c φ ψ)
-def decideExistsEntailsReg {n k h : ℕ} (c : Fin n → Bool)
-    (φ : EConstraint n k) (ψ : EConstraint n (k + h)) :
-    Decidable (ExistsEntailsReg c φ ψ)
-def decideExistsEntailsFin {n k h : ℕ} (c : Fin n → Bool)
-    (φ : EConstraint n k) (ψ : EConstraint n (k + h)) :
-    Decidable (ExistsEntailsFin c φ ψ)
 
--- {⊥, f}: any arity n ≥ 0, f covariant, top-free trees
-def decideExistsEntailsTopFree {n k h : ℕ} (φ : BFConstraint n k)
-    (ψ : BFConstraint n (k + h)) : Decidable (ExistsEntailsTopFree φ ψ)
-def decideExistsEntailsTopFreeReg {n k h : ℕ} (φ : BFConstraint n k)
-    (ψ : BFConstraint n (k + h)) : Decidable (ExistsEntailsTopFreeReg φ ψ)
-def decideExistsEntailsTopFreeFin {n k h : ℕ} (φ : BFConstraint n k)
-    (ψ : BFConstraint n (k + h)) : Decidable (ExistsEntailsTopFreeFin φ ψ)
-```
+-- Nested type expressions over finite variable types X (visible) and Z (hidden)
+def decideExistsEntailsTerm {n : ℕ} {X Z : Type*}
+    [Fintype X] [DecidableEq X] [Fintype Z] [DecidableEq Z]
+    (c : Fin n → Bool) (φ : TermSystem n X) (ψ : TermSystem n (X ⊕ Z)) :
+    Decidable (ExistsEntailsTerm c φ ψ)
 
-None needs satisfiability, positive arity or an inhabited type. Each
-correctness theorem takes the same arguments and states, for example,
-`@decide _ (decideExistsEntails c φ ψ) = true ↔ ExistsEntails c φ ψ`. It is an
-instance of `decide_eq_true_iff`: the substance is that the deciders are
-ordinary computable definitions whose answers come from finite searches
-justified by the proofs.
+-- Semantic subsumption of constrained type schemes (free variables F, bound B₁, B₂)
+def decideSubsumes {n : ℕ} {P F B₁ B₂ : Type*} [DecidableEq P]
+    [Fintype F] [DecidableEq F] [Fintype B₁] [DecidableEq B₁]
+    [Fintype B₂] [DecidableEq B₂]
+    (c : Fin n → Bool) (S₁ : Scheme P (Term n (F ⊕ B₁)))
+    (S₂ : Scheme P (Term n (F ⊕ B₂))) :
+    Decidable (Subsumes c S₁ S₂)
 
-### Type expressions and constrained types
-
-An expression `Term n V` is a variable `.var v`, `.bot`, `.top` or
-`.node a` with `a : Fin n → Term n V`; `BFTerm n V` has no `.top`. A system
-`TermSystem n V` is a list of constraints `.le e e'` and `.eq e e'`
-(`BFTermSystem n V` over `{⊥, f}`), and `ExistsEntailsTerm c φ ψ` is
-existential entailment for an antecedent over the visible variables `X` and a
-consequent over `X ⊕ Z`; its variants are `ExistsEntailsTermReg`, `ExistsEntailsTermFin` and,
-over `{⊥, f}`, `ExistsEntailsTermTopFree`, `ExistsEntailsTermTopFreeReg` and
-`ExistsEntailsTermTopFreeFin`. The variable types are finite with decidable
-equality:
-
-```lean
--- [Fintype X] [DecidableEq X] [Fintype Z] [DecidableEq Z]
-def decideExistsEntailsTerm (c : Fin n → Bool) (φ : TermSystem n X)
-    (ψ : TermSystem n (X ⊕ Z)) : Decidable (ExistsEntailsTerm c φ ψ)
-def decideExistsEntailsTermTopFree (φ : BFTermSystem n X)
-    (ψ : BFTermSystem n (X ⊕ Z)) : Decidable (ExistsEntailsTermTopFree φ ψ)
-```
-
-and likewise `decideExistsEntailsTermReg`, `decideExistsEntailsTermFin`,
-`decideExistsEntailsTermTopFreeReg` and `decideExistsEntailsTermTopFreeFin`.
-They flatten both systems and run the core deciders of `Core.Main` on the
-flat systems, over `{⊥, f}` after adding the top-freeness gadget.
-
-A constrained type scheme `Scheme P T` has the constraints
-`constraint : List (TermLit T)`, the context `context`, a finite map from the
-program variables `P` to expressions, and the type `type : T`; the expressions
-are `Term n (F ⊕ B)` over `{⊥, f, ⊤}` and `BFTerm n (F ⊕ B)` over `{⊥, f}`,
-with free variables `F` and bound variables `B`. `Subsumes c S₁ S₂` holds when, under every valuation of the free
-variables, every instance of `S₂` lies above some instance of `S₁`, contexts
-being compared contravariantly; `SubsumesIn C c S₁ S₂` is the same with all
-values in the tree class `C`. With `[DecidableEq P]` and finite `F`, `B₁`, `B₂`
-with decidable equality,
-
-```lean
-def decideSubsumes (c : Fin n → Bool) (S₁ : Scheme P (Term n (F ⊕ B₁)))
-    (S₂ : Scheme P (Term n (F ⊕ B₂))) : Decidable (Subsumes c S₁ S₂)
-def decideSubsumesTopFree (S₁ : Scheme P (BFTerm n (F ⊕ B₁)))
-    (S₂ : Scheme P (BFTerm n (F ⊕ B₂))) : Decidable (SubsumesTopFree S₁ S₂)
-```
-
-and likewise `decideSubsumesReg`, `decideSubsumesFin`,
-`decideSubsumesTopFreeReg` and `decideSubsumesTopFreeFin`. They rest on the
-subsumption formula `subsumesIn_iff`: if the context of `S₁` has a domain
-contained in that of `S₂`, then `S₁ ≤ S₂` iff
-`C₂ ⊨ ∃ ā₁. (C₁ ∧ τ₁ ≤ τ₂ ∧ ⋀_{v ∈ Dom Γ₁} Γ₂(v) ≤ Γ₁(v))`, with the free variables and the
-bound variables of `S₂` visible; otherwise it holds iff `C₂` has no solution
-(`subsumesIn_iff_of_not_subset`). The correctness theorems are named as above.
-
-### Plain entailment
-
-A conjunction `φ : Constraint n k` of deci-nsse embeds as `liftConstraint φ`
-(literal by literal, `Lit.toELit`), and `query x y : EConstraint n (k + 0)` is
-the literal `x ≤ y` with no hidden variables. The three reductions are
-
-```lean
-theorem nsse_iff_ensse {n k : ℕ} (c : Fin n → Bool) (φ : Constraint n k) (x y : V k) :
-    Entails c φ x y ↔ ExistsEntails (h := 0) c (liftConstraint φ) (query x y)
-theorem nsseReg_iff_ensseReg {n k : ℕ} (c : Fin n → Bool) (φ : Constraint n k)
-    (x y : V k) :
-    EntailsReg c φ x y ↔ ExistsEntailsReg (h := 0) c (liftConstraint φ) (query x y)
-theorem nsseFin_iff_ensseFin {n k : ℕ} (c : Fin n → Bool) (φ : Constraint n k)
-    (x y : V k) :
-    EntailsFin c φ x y ↔ ExistsEntailsFin (h := 0) c (liftConstraint φ) (query x y)
-```
-
-and the three NSSE deciders built from them are
-
-```lean
+-- Plain subtype entailment (zero hidden variables)
 def decideEntails {n k : ℕ} (c : Fin n → Bool)
-    (φ : Constraint n k) (x y : V k) : Decidable (DeciNSSE.Entails c φ x y)
-def decideEntailsReg {n k : ℕ} (c : Fin n → Bool)
-    (φ : Constraint n k) (x y : V k) : Decidable (DeciNSSE.EntailsReg c φ x y)
-def decideEntailsFin {n k : ℕ} (c : Fin n → Bool)
-    (φ : Constraint n k) (x y : V k) : Decidable (DeciNSSE.EntailsFin c φ x y)
+    (φ : PlainConstraint n k) (x y : V k) :
+    Decidable (Entails c φ x y)
 ```
 
-For a covariant constructor over trees without top, the query is `bfQuery x y`,
-and `decideEntailsTopFree` and its two variants decide `EntailsTopFree φ x y`
-and its regular and finite variants, through `topFree_nsse_iff_ensse` and its
-two variants. [Plain.lean](DeciENSSE/Plain.lean) specializes the class
-transfers: regular and arbitrary plain entailment agree
-(`existsEntailsReg_query_iff`), and finite plain entailment holds iff the
-antecedent has no finite solution or arbitrary plain entailment holds
-(`existsEntailsFin_query_iff`).
-
-### API map
+<details>
+<summary>Full list of all 24 public deciders, semantic predicates, and correctness theorems</summary>
 
 | Decider | Semantics | Correctness theorem | Module |
 | --- | --- | --- | --- |
@@ -339,273 +509,90 @@ antecedent has no finite solution or arbitrary plain entailment holds
 | `decideSubsumesTopFree` | `SubsumesTopFree S₁ S₂` | `decideSubsumesTopFree_correct` | [Subsumption](DeciENSSE/Subsumption.lean) |
 | `decideSubsumesTopFreeReg` | `SubsumesTopFreeReg S₁ S₂` | `decideSubsumesTopFreeReg_correct` | [Subsumption](DeciENSSE/Subsumption.lean) |
 | `decideSubsumesTopFreeFin` | `SubsumesTopFreeFin S₁ S₂` | `decideSubsumesTopFreeFin_correct` | [Subsumption](DeciENSSE/Subsumption.lean) |
-| `decideEntails` | `DeciNSSE.Entails c φ x y` | `decideEntails_correct` | [NSSE](DeciENSSE/NSSE.lean) |
-| `decideEntailsReg` | `DeciNSSE.EntailsReg c φ x y` | `decideEntailsReg_correct` | [NSSE](DeciENSSE/NSSE.lean) |
-| `decideEntailsFin` | `DeciNSSE.EntailsFin c φ x y` | `decideEntailsFin_correct` | [NSSE](DeciENSSE/NSSE.lean) |
+| `decideEntails` | `Entails c φ x y` | `decideEntails_correct` | [NSSE](DeciENSSE/NSSE.lean) |
+| `decideEntailsReg` | `EntailsReg c φ x y` | `decideEntailsReg_correct` | [NSSE](DeciENSSE/NSSE.lean) |
+| `decideEntailsFin` | `EntailsFin c φ x y` | `decideEntailsFin_correct` | [NSSE](DeciENSSE/NSSE.lean) |
 | `decideEntailsTopFree` | `EntailsTopFree φ x y` | `decideEntailsTopFree_correct` | [NSSE](DeciENSSE/NSSE.lean) |
 | `decideEntailsTopFreeReg` | `EntailsTopFreeReg φ x y` | `decideEntailsTopFreeReg_correct` | [NSSE](DeciENSSE/NSSE.lean) |
 | `decideEntailsTopFreeFin` | `EntailsTopFreeFin φ x y` | `decideEntailsTopFreeFin_correct` | [NSSE](DeciENSSE/NSSE.lean) |
 
-The semantics of flat systems are defined in
-[Semantics.lean](DeciENSSE/Semantics.lean), those of type expressions in
-[Terms.lean](DeciENSSE/Terms.lean) and subsumption in
-[Subsumption.lean](DeciENSSE/Subsumption.lean), except the plain
-`DeciNSSE.Entails` and its variants, which are in
-[Constraints/Basic.lean](DeciNSSE/Constraints/Basic.lean). Below this
-interface, `Core.Main.decideExistsEntails` and its two variants decide the full
-signature for variables in arbitrary finite types `X` and `X ⊕ Z`. The flat
-deciders reach them through `toCoreFull`, `splitFull`, `existsEntails_iff_core`
-and its variants, and over `{⊥, f}` through the gadget translation
-`toCoreTopFree`, `splitTopFree`, `existsEntailsTopFree_iff_core` and its
-variants. [Examples/Public](DeciENSSE/Examples/Public.lean) proves
-`Examples.hiddenExtension`, `Examples.not_existsEntails_unconstrained_eqTop`,
-the binary example and the class separation above, and evaluates the deciders
-in the kernel at arity zero (`Examples.nullary_yes`, `Examples.nullary_no`).
-[Examples/Subsumption](DeciENSSE/Examples/Subsumption.lean) proves the worked
-examples on constrained arrow types of the paper. The other modules under
-[Examples](DeciENSSE/Examples) exercise the library layers on small instances.
+</details>
 
-## Proof overview
+---
 
-The proof works with `{⊥, f, ⊤}` over arbitrary trees, reduces failures of the
-entailment to holes of finite readers, bounds the length of a shortest hole,
-and transfers the result to the other tree classes and to `{⊥, f}`; every step
-is proved in Lean, along the route of the paper. The proof map in
-[Main.lean](DeciENSSE/Main.lean) lists the theorems of each step, and the
-modules under [Paper](DeciENSSE/Paper) state each numbered result of the paper.
+## Witness Bounds, Complexity, and Scope
 
-1. **Arity zero.** The general deciders are correct at every arity, including
-   zero. There the only trees are `⊥ < f() < ⊤`, and the arity dispatch
-   [Core/Main](DeciENSSE/Core/Main.lean) uses instead the label enumeration of
-   [Core/Nullary](DeciENSSE/Core/Nullary.lean), a search small enough for the
-   kernel to evaluate.
+### Proved Bounds in Lean
 
-2. **Leaf cones and three conditions.** A tree is described by two *leaf
-   cones*: the words whose path meets a leaf of sign 0, and those whose path
-   meets a leaf of sign 1, where the sign combines the label `⊥` or `⊤` with
-   the polarity of the path. The order adds leaves of sign 0 and removes
-   leaves of sign 1 (`Core.Mixed.treeLe_iff_leaf`), and every system becomes a
-   Horn system with unary rules: moves that copy, push or pop the first letter
-   of a word, facts, and forbidden roots, besides the exclusion of opposite
-   atoms. Least models are closures of seeds, and colliding derivations can be
-   merged. So, if both systems are satisfiable, the entailment holds iff three
-   conditions on single seeds hold
-   (`Core.Mixed.three_conditions_mixed`): **(I0)** every visible atom forced by
-   `ψ` is forced by `φ`; **(U)** `ψ` derives no forbidden root from an atom
-   live in `φ`; **(II)** every visible atom that `ψ` derives from such an atom
-   lies in its closure under `φ` ([Core/Mixed](DeciENSSE/Core/Mixed): Leaf,
-   LeafHorn, Duality, Conditions).
+Let `v` be the number of visible variables, `h` the number of hidden variables, and `s = v + h`.
+Every bound below depends **only on variable counts**, independently of constructor arity and
+variance:
 
-3. **Automata and self events.** The signed translation
-   ([Full/Signed](DeciENSSE/Core/Full/Signed.lean)) gives each variable a
-   positive and a negative copy; over these the moves form a pushdown system,
-   summarized by an *upper* automaton for pops and a *lower* one for pushes
-   ([Core/Automata](DeciENSSE/Core/Automata): Saturation, Powerset, Moves).
-   Finite-state searches decide satisfiability and (I0). Variance adds a new
-   way for an atom to be dead, a *self event*: a comparison of one word with
-   its own suffixes whose automaton states are related (Mixed: Signed,
-   SummaryFacts, Membership, Sat, CondI0).
+| Witness | Upper bound proved in Lean | Main theorem |
+| --- | --- | --- |
+| **Condition (I0)** | `< 2^(2v + 2s + 2)` | `Bounds.not_condI0_iff_short` |
+| **Condition (U)** (general) | `≤ unitBound v h ≤ 2^(2^11 · (s + 1)^4)` | `Core.Mixed.not_condU_iff_short`, `unitBound_le_quartic` |
+| **Condition (U)** (covariant) | `< 2^(4v + 2h + 1)` | `not_condU_iff_short_covariant` |
+| **Extracted two-word hole** | `\|u\| + \|t\| ≤ 2^E(v, h)` (quartic `E`) | `Core.Mixed.exists_short_extracted_hole` |
+| **Unified counterexample word (`{⊥, f, ⊤}`)** | `≤ 2^(2^11 · (s + 1)^4)` | `exists_short_counterexampleWord` |
+| **Unified counterexample word (`{⊥, f}`)** | `≤ 2^(2^11 · (s + 3)^4)` (two guards) | `exists_short_counterexampleWord_gadget` |
+| **Covariant counterexample word** | `≤ 2^E(v, h) + 1` | `exists_short_counterexampleWord_covariant` |
 
-4. **Holes for (U) and (II).** A *reader* is a finite automaton with rejected
-   states and an admission relation on pairs of states; a *comparison* of `w`
-   is a pair of cuts `s < e` with `w.drop e` a prefix of `w.drop s`; a *hole*
-   is a rejected word without an admitted comparison. The failures of (U) are
-   the holes of a *unit reader* that admits the self events, decided by
-   `RejectedTail.decideHole` ([Units](DeciENSSE/Core/Mixed/Units.lean)). Under
-   (U), (II) fails iff an extracted *two-word instance* with self events has a
-   hole: a safe *spine* word and a *target* word with a rejected cut, a
-   comparison of equal suffixes carrying a head pair, and no guarded cross
-   comparison or self event up to the first rejected cut
-   ([Extract](DeciENSSE/Core/Mixed/Extract.lean), `Core.Mixed.mixed_reduction`),
-   and the closure of its seed is a countermodel
-   ([ExtractModel](DeciENSSE/Core/Mixed/ExtractModel.lean)). Extracted
-   instances have *forced target heads*, which the bounds below need.
+Here `E(v, h) = 1 + (2m² + 2l² + 7m + 6l + 10)(m + l + 2)²` with `m = 2v` and `l = 2s`
+(`Core.Mixed.extractedHoleExponent`), and a counterexample word for an extracted hole `u♯t` includes
+the separator in its length.
 
-5. **Holes that are not mortal.** After the first rejected cut of the target
-   both words share a suffix, which keeps an event only by continuing it
-   periodically. From a *branching* spine state a continuation breaking every
-   such obligation exists by the Fine–Wilf theorem; from a *thin* one, long
-   continuations follow finitely many lassos, and a pump shortens the purely
-   periodic ones. These holes have length polynomial in the state counts
-   (`Core.Words.Self.nonMortalShortHoleBoundSelf`). In the remaining *mortal*
-   case the spine has no infinite safe continuation. The general word facts are
-   in [Core/Words](DeciENSSE/Core/Words) (Streams, NonMortal, NonMortalLasso,
-   Periodic, NonMortalBound, and the deletion toolkit Pump); the case analysis,
-   the deletion and counting lemmas and the pump are in
-   [Core/Words/Self](DeciENSSE/Core/Words/Self).
+### Complexity (Not Mechanized)
 
-6. **Mortal holes and anchored compression.** A mortal hole `(u, t)` becomes
-   one *separator word* `u ♯ t`; its events become comparisons, and its head
-   event an *anchored* comparison, whose matched factor ends right before the
-   separator ([Mortal](DeciENSSE/Core/Words/Mortal)). Its rejected tail is
-   short, so the library's depth theorem bounds its depth. Plain bounded-depth
-   compression may delete the letters an anchored comparison depends on; a
-   *positive channel* records an anchored witness at every level of the block
-   hierarchy and is compared before letters are merged or columns deleted, so
-   every shortening keeps a witness ([Anchored](DeciENSSE/Anchored),
-   `Anchored.exists_short_posHole_elementary`). With step 5 this gives the
-   short-hole theorem `Core.Words.Self.shortHoleBoundSelf` for every finite
-   alphabet, and `Core.Mixed.decideExistsEntails` tests satisfiability, (I0)
-   and (U) and then searches every extracted instance below that bound
-   ([Mixed/Decide](DeciENSSE/Core/Mixed/Decide.lean),
-   [Mixed/Final](DeciENSSE/Core/Mixed/Final.lean)).
+- **Upper bound (NEXPTIME for non-entailment):** Satisfiability in each tree class is decidable in
+  polynomial time, and each counterexample word can be verified in time polynomial in its length and
+  the constraint sizes by propagating signed-variable summaries along the word. The singly
+  exponential witness bounds therefore place non-entailment in **NEXPTIME** (so entailment is in
+  **coNEXPTIME**).
+- **Lower bound (coNEXPTIME-hardness for fixed arity `n ≥ 2`):** Plain entailment (`h = 0`) is
+  already coNEXPTIME-hard for every fixed arity `n ≥ 2` and every variance (via the torus-tiling
+  reduction of [deci-nsse](https://github.com/noti0na1/deci-nsse)). Existential entailment over
+  `{⊥, f, ⊤}` is therefore expected to be **coNEXPTIME-complete** for every fixed `n ≥ 2` (and in
+  **P** for `n = 0`; the complexity for `n = 1` remains open).
+- **Exponentially long shortest witnesses:** Via `plainQuery_certificate_length_iff`, the
+  exponential family of deci-nsse yields existential certificates of length `4(k + 1)2^k + 1` on
+  `9k + 31` variables.
 
-7. **Regular and finite trees, by pinning and medians.** A failed extension of
-   a solution of `φ` is retained by at most two visible observations
-   (`Core.Mixed.two_observations_mixed`), each a finite ground bound
-   ([Mixed/ClassTransfer](DeciENSSE/Core/Mixed/ClassTransfer.lean)). A
-   satisfiable system with ground bounds has a regular solution, and graph
-   equations pin visible regular values, so regular and arbitrary entailment
-   coincide (`Core.Mixed.existsEntailsTReg_iff_mixed`). A system with a finite
-   solution that is satisfiable with finitely many ground bounds has a finite
-   solution satisfying them (`Core.Mixed.exists_finite_sat_groundBounds`):
-   pass to signed variables, encode path pins by ranked chains of fresh
-   variables, and restore sign symmetry by a median of three finite
-   assignments. The median of three finite trees is finite, since beyond their
-   depth the constant leaf extensions of all three carry extreme labels only
-   (`Support.Median.finite_treeMedian`). Hence finite entailment holds iff `φ`
-   has no finite solution, or `ψ` has one and arbitrary entailment holds
-   (`Core.Mixed.existsEntailsTFin_iff_mixed`).
+### Scope and Practicality
 
-8. **The signature `{⊥, f}`.** For a covariant constructor the gadget
-   `v ≤ y_v ∧ y_v ≤ f(y_v, …, y_v)`, with a fresh variable `y_v`, forces `v`
-   to be top-free, and in each tree class every top-free tree has a witness:
-   `Ω = f(Ω, …, Ω)` over arbitrary and regular trees, and the full finite tree
-   `T_{h(t)+1}` over finite trees. Adding the gadget on every visible and every
-   hidden variable reduces existential entailment over `{⊥, f}` to the full
-   signature at the covariant variance, in the same tree class
-   (`TopFree.existsEntailsTIn_iff_gadget`), so the three deciders for `{⊥, f}`
-   are the full-signature deciders on the translated systems
-   ([TopFree](DeciENSSE/TopFree.lean), [Main](DeciENSSE/Main.lean)).
+- **Decidability in principle.** Every decider is a computable definition with compiled IR executing
+  bounded finite searches; classical axioms appear only in the soundness, completeness, and bound
+  proofs. Because the search bounds are singly exponential with large quartic exponents, the
+  deciders establish decidability rather than providing a fast practical solver (and they return a
+  Boolean without outputting a countermodel). Kernel evaluation is demonstrated at arity zero in
+  [Examples/Public.lean](DeciENSSE/Examples/Public.lean).
+- **Out of scope.** Multiple constructors, disjunctive consequents, and `{⊥, f}` with contravariant
+  arguments are not covered by this repository.
 
-9. **Type expressions and constrained types.** Flattening reduces systems of
-   type expressions to flat systems in every tree class that contains the
-   values of the subexpressions, at every variance and for both signatures
-   (`Flattening.existsEntailsTermIn_iff_flatten`); over `{⊥, f}` the gadget is
-   then placed on every variable of the flat systems, names included.
-   Subsumption of constrained type schemes is an existential entailment
-   between such systems (`subsumesIn_iff`, `subsumesIn_iff_of_not_subset`),
-   hence decidable ([Flattening](DeciENSSE/Flattening.lean),
-   [Subsumption](DeciENSSE/Subsumption.lean)).
+---
 
-10. **Counterexample words and countermodels.** A failure of entailment between
-    satisfiable systems has a *counterexample word*: a word witnessing a
-    failure of (I0), of (U), or the separator word of a hole of an extracted
-    instance. Its length is bounded in the number `v` of visible and the
-    number `s` of all variables, independently of the arity and the variance,
-    and the word determines a countermodel by at most two observation pins, in
-    each tree class ([Certificate](DeciENSSE/Certificate.lean),
-    [Counterexamples](DeciENSSE/Counterexamples.lean),
-    [Bounds](DeciENSSE/Bounds.lean)).
+## Building and Checking
 
-## Scope
-
-**Decidability in principle.** The deciders are computable definitions with
-compiled code that run finite searches justified by proved bounds; classical
-reasoning enters the proofs of the bounds and of correctness, not the
-searches. The bounds are far too large for practical type inference, the
-examples evaluate the deciders only at arity zero, and the deciders return
-only the answer, not a counterexample word or a countermodel.
-
-**Bounds proved in Lean.** Every search bound is an explicit function of the
-state counts of the automata involved, and these counts are functions of the
-number of variables. For a two-word instance with spine, target and head
-automata of `a`, `b`, `a'`, `b'` states:
-
-- *Anchored compression* (`Anchored.exists_short_posHole_elementary`): a
-  positive hole of depth at most `d` of a monitor with `N` cores has one of
-  length at most `Anchored.anchoredLengthBound N d`, and
-  `Anchored.anchoredLengthBound_le` proves, with `Ξ = Anchored.anchoredExponent N d`,
-
-  ```text
-  anchoredLengthBound N d ≤ 2^(2^(5 Ξ + 6)),   Ξ = 6N² + 10N(N + d)(d + 1) + 7N + 3d + 4.
-  ```
-- *Mortal holes* (`Core.Words.Self.exists_short_mortalHole`): some mortal hole
-  has a separator word of length at most `Core.Words.Mortal.mortalHoleBound a b a' b'`,
-  that is, `anchoredLengthBound N (2 N a - 1)` with `N = 1 + a a' + b b' + a b'`.
-  If `N ≤ 2^α` with `α ≥ 3` and `a ≤ 2^β`, it is at most `E₃(3α + 2β + 9)`
-  (`Bounds.mortalHoleBound_le_E3`), where `E₃(x) = 2^(2^(2^x))` (`Bounds.E3`).
-- *Holes that are not mortal* (`Core.Words.Self.nonMortalShortHoleBoundSelf`):
-  `Core.Words.pumpHoleBound a b a' b' = 4 max(12 a b a' b', P) + 6 a`, where
-  `P = Core.Words.pumpCapacity a b a' b' = 2 a b a' b' + a² a' + a b + a a' + b b'`
-  is a polynomial of degree 4; for positive state counts the bound is at most
-  `54 a² b a' b'` (`Bounds.pumpHoleBound_le`).
-- *All holes* (`Core.Words.Self.shortHoleBoundSelf`): the maximum of the two,
-  `Core.Words.Self.selfHoleBound`.
-- *Condition (U)*: `DeciNSSE.RejectedTail.holeLengthBound N`, at most
-  `2^(2^(1280 (N + 1)^5))` for a reader with `N` states
-  (`DeciNSSE.RejectedTail.holeLengthBound_le`), and at most `E₃(5k + 12)` for
-  `N = 2^k ≥ 8` (`Bounds.holeLengthBound_two_pow_le`).
-- *Counterexample words* (`exists_short_counterexampleWord`): with `v` visible
-  and `s` variables in all, both systems satisfiable in the tree class and the
-  entailment failing there, some counterexample word has length at most
-  `E₃(10v + 12s + 15) ≤ E₃(22s + 15)`. Over `{⊥, f}` the gadget doubles the
-  variables, and the gadget pair has one of length at most
-  `E₃(20v + 24s + 15) ≤ E₃(44s + 15)` (`exists_short_counterexampleWord_gadget`).
-  [Bounds/States](DeciENSSE/Bounds/States.lean) counts the states of every
-  reader of the procedure in terms of `v` and `s`.
-
-**Not mechanized.** The section *Complexity and Sharper Bounds* of the paper
-and its appendix are not formalized here: the smaller reader for (U) with its
-sharper bound, the 2-EXPSPACE and 3-EXPTIME upper bound by a search over
-compression summaries, membership in PSPACE for `n ≤ 1`, the exponential lower
-bound on shortest counterexamples, and PSPACE-hardness for every fixed arity
-`n ≥ 2`. The theorem covers one constructor; several constructors, entailment
-of disjunctions and `{⊥, f}` with a contravariant argument are not covered.
-
-## Relation to previous work
-
-- Plain NSSE was posed as an open problem in 1996 by Rehof
-  ([TLCA problem 16](https://tlca.di.unito.it/opltlca/opltlcasu23.html)); it is
-  decided for one constructor of any arity and variance by
-  [deci-nsse](https://github.com/noti0na1/deci-nsse).
-- Trifonov and Smith (1996) defined subsumption of constrained types over
-  regular trees with `→`, `⊥` and `⊤`, left its decidability open and decided
-  a sound approximation. Fähndrich and Aiken (1996) noted that no complete
-  algorithm was known, Su (2002) that virtually nothing was known beyond the
-  lower bounds from entailment and that the problem might be undecidable, and
-  Priesnitz (2004) called it a prominent open problem.
-- The first-order theory of non-structural subtyping is undecidable, already
-  over `{⊥, f}` with `f` binary and covariant, in all three tree classes (Su,
-  Aiken, Niehren, Priesnitz and Treinen 2002), with six quantifier blocks and
-  a matrix with disjunctions and negations; existential entailment has one
-  alternation and conjunctions on both sides.
-- Over feature trees existential entailment is PSPACE-complete (Müller,
-  Niehren and Treinen 1998, 2001), in a setting where a fresh feature is always
-  available; a constructor of fixed arity offers no fresh direction.
-- Flanagan and Felleisen (1999) decide restricted entailment in exponential
-  time and show PSPACE-hardness, over a set-based domain of complete infinite
-  trees with total selectors, so their procedure does not apply here.
-
-**Relation to deci-nsse.** Condition (U) is a hole problem of deci-nsse's
-kind, decided by its `RejectedTail.decideHole`, and the depth of a mortal
-separator word is bounded by its `RejectedTail.rejected_depth`. New here are
-the leaf-cone characterization, self events, two-word holes with their pump,
-and anchored compression. For plain entailment, deci-nsse reduces to holes
-through its spine monitors, this repository through the existential
-characterization.
-
-## Building and checking
-
-Install [elan](https://github.com/leanprover/elan), then run:
+Install [elan](https://github.com/leanprover/elan) (the Lean version manager), then run:
 
 ```sh
 lake exe cache get
 lake build
-python3 scripts/contract.py --strict --axioms
 ```
 
-The package pins Lean and Mathlib to **v4.35.0**. The first command downloads
-compiled Mathlib dependencies; the second checks both libraries, `DeciNSSE`
-and `DeciENSSE`. There are no executables. The third command, run after the
-build, checks the correspondence between the paper and the contract modules
-under `DeciENSSE/Paper`, that every contract declaration uses only the axioms
-below, and that every decision procedure among them compiles to executable
-code ([scripts/README-contract.md](scripts/README-contract.md)); it needs
-Python 3 and no further packages.
+The project pins Lean and Mathlib to **v4.36.0** ([lean-toolchain](lean-toolchain),
+[lakefile.toml](lakefile.toml)). `lake exe cache get` downloads precompiled Mathlib `.olean` files,
+and `lake build` compiles the entire `DeciENSSE` library—including
+[Audit.lean](DeciENSSE/Audit.lean), which automatically fails the build if:
 
-To inspect the logical dependencies of the public theorems, save the following
-as `Check.lean` and run `lake env lean Check.lean`:
+- any audited public theorem, decider, or predicate depends on an axiom outside Lean's standard
+  three (`propext`, `Classical.choice`, `Quot.sound`), or
+- any of the 25 public deciders is `noncomputable` or lacks compiled IR.
+
+<details>
+<summary>Inspect axioms manually with <code>#print axioms</code></summary>
+
+Save the following as `Check.lean` and run `lake env lean Check.lean`:
 
 ```lean
 import DeciENSSE
@@ -634,74 +621,72 @@ import DeciENSSE
 #print axioms DeciENSSE.decideEntailsTopFree_correct
 #print axioms DeciENSSE.decideEntailsTopFreeReg_correct
 #print axioms DeciENSSE.decideEntailsTopFreeFin_correct
+#print axioms DeciENSSE.decideExistsEntailsCovariant_correct
 ```
 
-These theorems use only the usual `propext`, `Classical.choice` and
-`Quot.sound`. Lean's kernel checks their proof terms; running the compiled
-deciders also relies on the compiler.
+</details>
 
-## Repository layout
+---
 
-The shared library has 54 Lean files under `DeciNSSE/` and the existential
-proof 110 files under `DeciENSSE/`, with 11,687 and 28,000 lines including the
-root modules `DeciNSSE.lean` and `DeciENSSE.lean`, through which every module
-of each library is imported. The counts include comments and docstrings; the 9
-example modules under `DeciENSSE/Examples/` account for 4,636 of the lines and
-the 15 contract modules `DeciENSSE/Paper.lean` and `DeciENSSE/Paper/` for
-3,232. Namespaces are relative to `DeciNSSE` or `DeciENSSE`; "top level" means
-the root namespace itself. The folder [paper](paper) holds the LaTeX sources of
-the write-up and the compiled [main.pdf](paper/main.pdf); build it with `make`
-in that folder. The folder [scripts](scripts) holds the contract checker.
+## Repository Layout
 
-### `DeciNSSE/`: the shared library
+The library `DeciENSSE` contains **138 Lean files (~30,600 lines total)**: 87 core and public
+modules (~19,920 lines), 13 example modules (~4,160 lines), and 38 verbatim-copied modules in
+`DeciENSSE/Tuple/` (~6,520 lines).
 
-| Module | Namespace | Purpose |
-| --- | --- | --- |
-| [Words](DeciNSSE/Words.lean) | `Words` | Finite-alphabet paths, powers and periods |
-| [Semantics](DeciNSSE/Semantics): Sym, Tree, Finite, Regular, Order, Normalization, Safety | top level, `Sym`, `Tree`, `FTree`, `RGraph`, `Safety` | Labels, trees, finite terms, regular graphs, the variance order, normalization, finite witnesses to order failure |
-| [Semantics](DeciNSSE/Semantics): Selector, Characterization | `SignSelection`, `Characterization` | Polarity selection for signed solutions; fixed points and representation of the tree classes |
-| [Constraints](DeciNSSE/Constraints): Basic, Closure, Dual, PathBounds, Signed | top level, `Covariant`, `Closure`, `ConstraintDual`, `PathBounds` | Flat syntax, satisfaction, plain entailment, closure, duals, path bounds, the signed translation |
-| [Satisfiability](DeciNSSE/Satisfiability): LeastShape, ShapeGraph, Cycle, Finite, FiniteVariance, Decide | top level, `RGraph`, `FiniteSat`, `FiniteVariance`, `PathDecision` | Least shapes and their graphs, label and cycle clashes, satisfiability over arbitrary and finite trees |
-| [Transfer/RankedExtension](DeciNSSE/Transfer/RankedExtension.lean) | `Ranked` | Ranked source and sink extensions |
-| [Holes/Basic](DeciNSSE/Holes/Basic.lean) | `Holes` | Readers, comparisons and holes |
-| [Holes/Hierarchy](DeciNSSE/Holes/Hierarchy.lean) and [Holes/Hierarchy/](DeciNSSE/Holes/Hierarchy): Expansion, Derived, Canonical, Starts, Unary, Reader | `LetteredHierarchy` | The canonical block hierarchy, derived monitors, unary levels, readers as lettered monitors |
-| [Holes](DeciNSSE/Holes): Depth, Cores, StartCores, CoreOccurrences, Supports | `HierarchyDepth`, `Cores`, `StartCores`, `CoreOccurrences`, `Supports` | Canonical depth, cores and supports of hierarchy levels |
-| [Holes](DeciNSSE/Holes): Packets, Desubstitution, CoAlignment, Exchange, LevelMaps, NormalForm, BoundaryPairs | `Packets`, `Desubstitution`, `CoAlignment`, `CoAlignment.Lettered`, `LevelMaps`, `NormalForm`, `BoundaryPairs` | Block tuples, marker codes, comparison alignment, exchange types, the isolated-letter normal form, boundary pairs |
-| [Holes](DeciNSSE/Holes): Agree, Columns, BoundedDepth, ElementaryBound | `BoundedDepth`, `ElementaryBound` | The column automaton, compression at bounded depth, elementary dictionary and length bounds |
-| [RejectedTail](DeciNSSE/RejectedTail) | `RejectedTail` | Rejected-path property, linear tail, return gap, depth bound, the finite hole search `decideHole` |
+| Layer / Path | Contents |
+| --- | --- |
+| **Public API** ([Semantics](DeciENSSE/Semantics.lean), [Main](DeciENSSE/Main.lean), [Terms](DeciENSSE/Terms.lean), [Flattening](DeciENSSE/Flattening.lean), [Subsumption](DeciENSSE/Subsumption.lean), [NSSE](DeciENSSE/NSSE.lean), [Plain](DeciENSSE/Plain.lean), [PlainQuery](DeciENSSE/PlainQuery.lean)) | Public syntax and semantics, flat/term/subsumption/plain deciders, flattening, and plain entailment reductions |
+| **Classes, Guards & Certificates** ([TreeClass](DeciENSSE/TreeClass.lean), [TopFree](DeciENSSE/TopFree.lean), [Bounds](DeciENSSE/Bounds.lean), [Certificate](DeciENSSE/Certificate.lean), [Counterexamples](DeciENSSE/Counterexamples.lean), [Covariant](DeciENSSE/Covariant.lean)) | Three tree classes, `{⊥, f}` top-freeness guards, explicit variable-count bounds, counterexample words, and covariant specialization |
+| **Trees & Support** ([Trees/](DeciENSSE/Trees), [Support/](DeciENSSE/Support)) | Tree semantics, variance order and normalization, finite/regular trees, tree medians, and arity-zero helpers |
+| **Core Automata & Full Syntax** ([Core/Main](DeciENSSE/Core/Main.lean), [Core/Nullary](DeciENSSE/Core/Nullary.lean), [Core/Automata/](DeciENSSE/Core/Automata), [Core/Full/](DeciENSSE/Core/Full)) | Core arity dispatch, upper/lower powerset automata, signed translation, ground bounds, ranked extensions, and covariant finite pinning |
+| **Mixed-Variance Horn & Summaries** ([Core/Mixed/Horn/](DeciENSSE/Core/Mixed/Horn), [Core/Mixed/Summaries/](DeciENSSE/Core/Mixed/Summaries)) | Leaf cones, unary Horn duality, conditions (I0)/(U)/(II), self-events, satisfiability, and (I0) decision procedure |
+| **Condition (U)** ([Core/Mixed/Unit/](DeciENSSE/Core/Mixed/Unit)) | Unit reader, unit holes, singleton action codes, stopped depth `2s`, and short (U)-word bound |
+| **Condition (II) & Extraction** ([Core/Mixed/Extract/](DeciENSSE/Core/Mixed/Extract)) | Extracted two-word instances, countermodel decoding, dead-end depth and action bounds, and arbitrary-tree decider |
+| **Class Transfer** ([Core/Mixed/Classes/](DeciENSSE/Core/Mixed/Classes)) | Two-observation transfer, regular graph pinning, sign-symmetric finite satisfiability, and median-based finite pinning |
+| **Two-Word Holes & Marked Descent** ([Core/Words/](DeciENSSE/Core/Words), [Core/Words/Marked/](DeciENSSE/Core/Words/Marked)) | Deterministic automata, streams/rays, Fine–Wilf breakers, factor-deletion pump, three cases, and marked trie descent |
+| **Tuple Hole Library** ([Tuple/](DeciENSSE/Tuple)) | Verbatim copy of [deci-sigma1](https://github.com/noti0na1/deci-sigma1)'s structural-reader and shared-reverse-trie hole theory |
+| **Audit & Examples** ([Audit](DeciENSSE/Audit.lean), [Examples/](DeciENSSE/Examples)) | Automatic axiom and computability audit; 13 worked example suites covering every layer (never imported by library modules) |
 
-### `DeciENSSE/`: existential entailment
+---
 
-| Module | Namespace | Purpose |
-| --- | --- | --- |
-| [Semantics](DeciENSSE/Semantics.lean) | top level | Public syntax, the six existential semantics, plain entailment as a query |
-| [Main](DeciENSSE/Main.lean) | top level | Conversions to the core, the six existential deciders, the proof map |
-| [NSSE](DeciENSSE/NSSE.lean), [Plain](DeciENSSE/Plain.lean) | top level | Plain entailment: reductions, NSSE deciders and the top-free variants; regular and finite plain entailment |
-| [Terms](DeciENSSE/Terms.lean), [Flattening](DeciENSSE/Flattening.lean) | top level, `Term`, `BFTerm`, `TermLit`, `Flattening` | Type expressions and constraints between them, flattening and its size, the six deciders for systems of expressions |
-| [Subsumption](DeciENSSE/Subsumption.lean) | top level, `Scheme` | Constrained type schemes and their instances, the subsumption formula, the six subsumption deciders |
-| [TopFree](DeciENSSE/TopFree.lean) | `TopFree`, `DeciNSSE.FTree` | Top-free trees, the gadget and its witnesses, the reduction of `{⊥, f}` to `{⊥, f, ⊤}` |
-| [Certificate](DeciENSSE/Certificate.lean), [Counterexamples](DeciENSSE/Counterexamples.lean) | top level, `CounterexampleWord`, `CertificateTreeClass`, `TopFree` | Counterexample words and their countermodels, short counterexample words in each tree class |
-| [Bounds](DeciENSSE/Bounds.lean) and [Bounds/](DeciENSSE/Bounds): States, Estimates, Tower | `Bounds` | State counts of the readers, closed forms of the bounds, the triple exponential `E₃`, counterexample bounds in the number of variables |
-| [Paper](DeciENSSE/Paper.lean) and [Paper/](DeciENSSE/Paper): Introduction, Background, Flattening, Leaf, Characterization, Summaries, Units, Extraction, NonMortal, Mortal, Bounds, Classes, Assembly, Applications | `Paper` | The contract: one declaration per numbered result, or numbered item, of the paper, named after its label |
-| [Core/Main](DeciENSSE/Core/Main.lean), [Core/Nullary](DeciENSSE/Core/Nullary.lean), [Support/Nullary](DeciENSSE/Support/Nullary.lean) | `Core.Main`, `Core.Nullary`, `Support.Nullary` | Deciders over finite carriers, the arity dispatch, label enumeration at arity zero |
-| [Core/Basic](DeciENSSE/Core/Basic.lean) | `Core`, `Core.PrefixSet` | Prefix-closed sets of words, covariant pushdown rules and their moves |
-| [Core/Automata](DeciENSSE/Core/Automata): Saturation, Powerset, Moves | `Core.Automata` | Saturation, upper and lower powerset automata, move paths and their lowest point |
-| [Core/Full](DeciENSSE/Core/Full): Basic, Signed | `Core.Full` | Full-signature syntax over arbitrary carriers, the signed translation |
-| [Core/Full](DeciENSSE/Core/Full): AC, Observations, ACPins, Classes, TopGraphs | `Core.Full`, `Core.Full.AC`, `Core.Full.ACPins`, `Core.Full.TopGraphs` | Observations and ground bounds, the restricted tree classes, graph equations for regular trees |
-| [Core/Full](DeciENSSE/Core/Full): Flatten, Pinning, PinningGround, PinningSpines | `Core.Full`, `Core.Full.Flatten`, `Core.Full.Pinning` | Elimination of variable inequalities by constructor sandwiches, finite satisfiability, covariant finite-bound pinning |
-| [Core/Mixed](DeciENSSE/Core/Mixed): Leaf, LeafHorn, Duality, Conditions | `Core.Mixed` | Leaf cones, the Horn presentation, duality and deadness, the three conditions |
-| [Core/Mixed](DeciENSSE/Core/Mixed): Signed, SummaryFacts, Membership, Sat, CondI0, Units | `Core.Mixed` | Leaf-move automata, roots and sign coherence of summaries, self events, satisfiability, conditions (I0) and (U) |
-| [Core/Mixed](DeciENSSE/Core/Mixed): Extract, ExtractModel, Decide, Final | `Core.Mixed`, `Core.Words.Self.SelfTwoWordInstance` | Two-word instances with self events, countermodels from their holes, bounded search, the arbitrary-tree decider |
-| [Core/Mixed](DeciENSSE/Core/Mixed): ClassTransfer, Regular, Finite, FinitePinningSigned, FinitePinning | `Core.Mixed`, `Core.Mixed.FinitePinning` | Two observations and class transfer, regular and finite trees, finite-bound pinning by medians |
-| [Support](DeciENSSE/Support): Graphs, Median, Spines, RankedExtension | `Support.Graphs`, `Support.Median`, `Support.Spines`, `Support.RankedExtension` | Graph unfoldings and regular satisfiability, tree medians and finite medians, path pins as constraint chains, ranked extensions |
-| [Support](DeciENSSE/Support): Normalization, HoleCorrespondence | `Support`, `Support.HoleCorrespondence` | Normalization and duality beyond the shared library; hierarchy, core, exchange-type and column facts of the shared library in the form of the paper |
-| [Core/Words](DeciENSSE/Core/Words): LDFA, Streams, TwoWordInstance, Transport | `Core.Words`, `Core.Words.LDFA`, `Core.Words.TwoWordInstance` | Automata over arbitrary alphabets, infinite words and periods, two-word hole instances, renaming |
-| [Core/Words](DeciENSSE/Core/Words): NonMortal, NonMortalLasso, Periodic, NonMortalBound, Pump | `Core.Words`, `Core.Words.TwoWordInstance`, `Core.Words.TwoTapeGraph`, `Core.Words.PeriodicSplit` | Safe paths and their cases, lassos, periodic splits, the finite pre-hole search, the deletion toolkit and the non-mortal bound |
-| [Core/Words/Mortal](DeciENSSE/Core/Words/Mortal): SepWord, PiReader, Depth, Bound | `Core.Words.Mortal` | Separator words, the Π-reader, the depth of mortal holes, the mortal bound |
-| [Core/Words/Self](DeciENSSE/Core/Words/Self): Basic, NonMortal, Pump, PaperFacts, Mortal, Bound | `Core.Words.Self`, `Core.Words.Self.SelfTwoWordInstance` | Instances with self events, the case analysis, the pump, the deletion and counting lemmas, mortal compression, the short-hole theorem |
-| [Anchored](DeciENSSE/Anchored): Channel, Desubstitution, Agree, Columns, Unary, NormalForm, Types, ElementaryBound, Estimate, Monotone | `Anchored` | Positive channels, anchored compression, the number of anchored exchange types, the elementary bound, its closed form and monotonicity |
-| [Examples](DeciENSSE/Examples): Public, FiniteTests, ShiftClosure, Subsumption, Words, Self, Full, Mixed, Fixtures | `Examples`, and `…Examples` namespaces beside the code they exercise | Small proved and evaluated instances and their shared fixtures; apart from the root module and the contract modules, which import ShiftClosure and Subsumption, the examples of the paper, no library module imports an example module |
+## Relation to Previous Work
 
-## License
+- **Plain non-structural subtype entailment** was posed as an open problem by Rehof (1996,
+  [TLCA problem 16](https://tlca.di.unito.it/opltlca/opltlcasu23.html)) and decided for one
+  constructor of any arity and variance in [deci-nsse](https://github.com/noti0na1/deci-nsse).
+- **Subsumption of constrained types** over regular trees with `{⊥, →, ⊤}` was defined by Trifonov
+  and Smith (1996), who left decidability open and gave a sound approximation. Subsequent work noted
+  that no complete algorithm was known (Fähndrich and Aiken 1996), conjectured possible
+  undecidability (Su 2002), and highlighted the problem as a prominent open question (Priesnitz
+  2004).
+- **Undecidable first-order theory:** Su, Aiken, Niehren, Priesnitz, and Treinen (2002) proved that
+  the full first-order theory of non-structural subtyping is undecidable already over `{⊥, f}` with
+  binary covariant `f` in all three tree classes (using six quantifier blocks, disjunctions, and
+  negation). Existential entailment restricts to a single `∀∃` alternation with conjunctions on both
+  sides.
+- **Related domains:** Over feature trees, existential entailment is PSPACE-complete (Müller,
+  Niehren, and Treinen 1998, 2001), relying on the availability of fresh features absent at fixed
+  finite arity. Flanagan and Felleisen (1999) decide restricted entailment over a set-based domain
+  of complete infinite trees with total selectors, which does not apply to partial non-structural
+  trees.
 
-Apache License 2.0; see [LICENSE](LICENSE).
+**Building on deci-nsse and deci-sigma1.** The tree definitions, subtype order, and plain syntax
+descend from [deci-nsse](https://github.com/noti0na1/deci-nsse). The `DeciENSSE.Tuple` sublibrary is
+copied verbatim from [deci-sigma1](https://github.com/noti0na1/deci-sigma1) (commit `908a3dd`,
+namespace renamed), providing structural readers, stopping/periodic rays, shared reverse tries, and
+the general hole-length bound `exists_short_hole` used for condition (U). New machinery developed in
+`DeciENSSE` includes the leaf-cone Horn characterization, mixed-variance self-events, two-word holes
+with their factor-deletion pump, marked descent preserving a chosen aligned suffix, and
+signed-variable action/depth bounds.
+
+---
+
+## Paper and License
+
+- **Paper:** [*Existential Subtype Entailment Is Decidable for Non-Structural Subtyping*](paper/main.pdf)
+  (LaTeX sources in [paper/](paper), buildable with `make` in that directory). The paper gives a
+  self-contained exposition for a binary covariant constructor over `{⊥, f, ⊤}`, summarizes the
+  general results formalized here, proves the complexity results on paper, and includes an appendix
+  mapping results to the Lean declarations in this repository.
+- **License:** Apache License 2.0; see [LICENSE](LICENSE).

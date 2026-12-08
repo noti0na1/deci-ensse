@@ -1,537 +1,194 @@
-%% intro -- the problem, its history, the main theorem and the bounds, the
-%% mechanization, an overview of the uniform proof route with pointers to the
-%% sections, the running examples, contributions, and the map of the paper.
+\section{Introduction}
+\label{sec:intro}
 
-\providecommand{\parity}{\operatorname{par}}
-\providecommand{\CondI}{\textup{(I0)}}
-\providecommand{\CondU}{\textup{(U)}}
-\providecommand{\CondII}{\textup{(II)}}
+Type inference with subtyping expresses program requirements as \emph{subtype constraints}
+$t\le t'$ between type expressions \cite{Mitchell91,FuhMishra90,AikenWimmers93,EifrigSmithTrifonov95,Pottier98}.
+An inferred \emph{constrained type} $\forall\bar\alpha.\,C\Rightarrow\tau$ pairs a type
+$\tau$ with a conjunction $C$ of constraints and denotes the instances $\rho(\tau)$ across
+all solutions $\rho$ of $C$ \cite{TrifonovSmith96}. Because constraint sets grow rapidly,
+practical engines simplify them
+\cite{Pottier96,Pottier01,TrifonovSmith96,FahndrichAiken96,AikenWimmersPalsberg99,FlanaganFelleisen99},
+raising decision problems about inclusions between projected solution sets.
 
-\section{Introduction}\label{sec:intro}
-
-Type inference with subtyping expresses the requirements of a program as
-subtype constraints between type expressions with unknowns
-\citep{Mitchell91,FuhMishra90,AikenWimmers93,EifrigSmithTrifonov95,Pottier98}.
-An inferred \emph{constrained type} $\forall\bar\alpha.\,C\Rightarrow\tau$
-pairs a type $\tau$ with a conjunction $C$ of constraints; its instances are
-the types $\rho(\tau)$ for the solutions $\rho$ of $C$
-\citep{TrifonovSmith96}. Inferred constraint sets grow quickly, and practical
-systems simplify them
-\citep{Pottier96,Pottier01,TrifonovSmith96,FahndrichAiken96,AikenWimmersPalsberg99,FlanaganFelleisen99}.
-Whether a simplification is correct, and whether one constrained type may be
-used where another is expected, are questions about the solution sets of
-constraint systems.
-
-The simplest such question is \emph{entailment}: does every solution of a
-conjunction $\varphi$ satisfy an inequality $x\le y$? Constrained types,
-however, also involve variables that occur on one side only. Let
-$\varphi(\bar x)$ and $\psi(\bar x,\bar z)$ be finite conjunctions of subtype
-constraints, where the \emph{hidden} variables $\bar z$ do not occur in
-$\varphi$. \emph{Existential entailment} $\varphi\entails\Exists\psi$ holds if
-every solution of $\varphi$ extends to a solution of $\psi$ by some choice of
-trees for $\bar z$ (\cref{def:bg-existential}); logically, it is the validity
-of $\forall\bar x\,(\varphi\Rightarrow\Exists\psi)$. Plain entailment is the
-case without hidden variables, and satisfiability of $\psi$ is the case in
-which $\varphi$ is empty and every variable is hidden.
-
-\paragraph{Subsumption and Simplification}
-\citet{TrifonovSmith96} define subtyping between constrained types
-semantically: $\forall\bar\alpha.\,C_1\Rightarrow\tau_1$ is below
-$\forall\bar\beta.\,C_2\Rightarrow\tau_2$ if every instance of the right-hand
-type is a supertype of some instance of the left-hand type. With $\bar\alpha$
-and $\bar\beta$ renamed apart from each other and from the free variables of
-both types (\cref{prop:ap-subsumption}), this is the existential entailment
-\begin{equation}\label{eq:intro-subsumption}
-  \forall\bar\alpha.\,C_1\Rightarrow\tau_1
-  \;\le\;
-  \forall\bar\beta.\,C_2\Rightarrow\tau_2
-  \quad\iff\quad
-  C_2\entails\exists\bar\alpha\,(C_1\wedge\tau_1\le\tau_2),
-\end{equation}
-in which the variables of the right-hand type are universally quantified and
-the witnesses belong to the smaller, more general type. For example,
-$\forall\alpha.\,\alpha\to\alpha\le\beta\to\beta$ holds with the witness
-$\alpha=\beta$, while the converse fails; \cref{prop:ap-subsumption} adds the
-assumptions on program variables of \citet{TrifonovSmith96}. Likewise,
-replacing a system $C(\bar x,\bar z)$ by $D(\bar x,\bar k)$, where $\bar x$
-remain observable, is correct when $C\entails\exists\bar k\,D$ and
-$D\entails\exists\bar z\,C$. Removing a redundant constraint needs only plain
-entailment; eliminating or merging internal variables needs the existential
-form (\cref{sec:ap}). The arrow is contravariant in its domain, so a variable
-of a constrained type of a higher-order program typically occurs both co- and
-contravariantly, as $\alpha$ does in $\alpha\to\alpha$.
-
-\paragraph{Why Plain Entailment Does Not Suffice}
-Consider trees built from a bottom element~$\Bot$ and a binary covariant
-constructor~$f$, and the consequent
+The simplest such question is \emph{plain entailment} ($\varphi\entails x\le y$), where both
+sides share the same variables. Constrained types, however, involve variables occurring on
+only one side. Let $\varphi(\bar x)$ and $\psi(\bar x,\bar z)$ be conjunctions of subtype
+constraints over \emph{visible} variables $\bar x$ and \emph{hidden} variables $\bar z$
+(disjoint from $\bar x$). \emph{Existential entailment},
 \[
-  \psi \;=\; x\le z \,\wedge\, z\le y \,\wedge\, z\le f(z,z).
+  \varphi\entails\exists\bar z.\,\psi,
 \]
-The literal $z\le f(z,z)$ says that all subtrees of $z$ lie below $z$. Write
-$x\cdot\eta$ for the subtree of $x$ at the path $\eta\in\{0,1\}^*$, with
-$x\cdot\eta=\Bot$ when $x$ has no node at $\eta$. Then $\exists z\,\psi$ holds
-exactly when $x\cdot\eta\le y$ for every path $\eta$: necessity follows from
-$x\cdot\eta\le z\cdot\eta\le z\le y$, and the least upper bound of all the
-subtrees $x\cdot\eta$ is a witness. Thus $\varphi\entails\exists z\,\psi$ is an
-infinite family of plain entailments, and the witness for $z$ depends on the
-solution of $\varphi$. Sound tests replace hidden variables by canonical
-bounds or search for syntactic derivations
-\citep{TrifonovSmith96,Pottier01}; they are incomplete, and \cref{sec:ap}
-recalls a correct simplification of \citet{Pottier98thesis} that such a test
-misses.
+holds when every solution of $\varphi$ extends, by some choice of trees for $\bar z$, to a
+solution of $\psi$---logically, the validity of
+$\forall\bar x.\,(\varphi\Rightarrow\exists\bar z.\,\psi)$. Plain entailment is the special
+case with $\bar z$ empty and $\psi=\{x\le y\}$; satisfiability is the case with $\varphi$
+empty and all variables hidden.
 
-\begin{example}[Shift closure: the running example]\label{ex:intro-shift}
-Take $\psi$ as above, with $x,y$ visible and $z$ hidden. Let
-$\Kpos(x)\subseteq\{0,1\}^*$ be the set of positions of the $f$-nodes of $x$,
-so that $x\le y$ iff $\Kpos(x)\subseteq\Kpos(y)$ (\cref{lem:bg-bf-order}), and
-let $\Suf(L)$ be the set of suffixes of words of~$L$. Since
-$\Kpos(x\cdot\eta)=\eta^{-1}\Kpos(x)$, the condition ``$x\cdot\eta\le y$ for
-every $\eta$'' says that $\exists z\,\psi$ holds iff
-$\Suf(\Kpos(x))\subseteq\Kpos(y)$. For $\varphi_1=x\le y$ the entailment fails:
-the solution $x=y=f(f(\Bot,f(\Bot,\Bot)),\Bot)$ of $\varphi_1$, with
-$\Kpos(x)=\{\eps,0,01\}$, has the position $01$, whose suffix $1$ is not in
-$\Kpos(y)$. For $\varphi_2=x\le y\wedge x\le f(x,b)\wedge b=\Bot$, the
-entailment holds: $z=x$ is a witness, because $x\le f(x,b)\le f(x,x)$. For
-$\varphi_3=x\le y\wedge x\le f(f(\Bot,f(\Bot,\Bot)),\Bot)$ the entailment
-fails with the same countermodel as for $\varphi_1$, in which $x$ takes the
-largest value that $\varphi_3$ allows.
-\end{example}
+\subparagraph*{Subsumption and simplification.}
+Trifonov and Smith \cite{TrifonovSmith96} define subtyping between constrained types
+semantically: $\forall\bar\alpha.\,C_1\Rightarrow\tau_1\le\forall\bar\beta.\,C_2\Rightarrow\tau_2$
+iff every instance of the right-hand scheme lies above some instance of the left-hand scheme.
+Renaming $\bar\alpha$ and $\bar\beta$ apart from each other and from all free variables turns
+subsumption directly into existential entailment (\cref{sec:general-terms}):
+\begin{equation}
+  \label{eq:subsumption}
+  \forall\bar\alpha.\,C_1\Rightarrow\tau_1\ \le\ \forall\bar\beta.\,C_2\Rightarrow\tau_2
+  \quad\Longleftrightarrow\quad
+  C_2\entails\exists\bar\alpha.\,(C_1\land\tau_1\le\tau_2).
+\end{equation}
+Likewise, simplifying $C(\bar x,\bar z)$ to $D(\bar x,\bar k)$ over observable variables
+$\bar x$ is sound and complete iff $C\entails\exists\bar k.\,D$ and
+$D\entails\exists\bar z.\,C$: dropping a redundant constraint needs only plain entailment,
+whereas eliminating or merging internal variables needs the existential form.
 
-\Cref{fig:intro-shift} draws two solutions of $\varphi_1$. For the first, the
-join of all subtrees of $x$ fits below $y$ and is the least witness for $z$;
-for the second it does not, and no witness exists. The choice of $z$ is made
-after $x$ and $y$ are known, from their values.
+\subparagraph*{An open problem.}
+In \emph{non-structural} subtyping, a least type $\Bot$ and a greatest type $\Top$ relate
+trees of different shapes. Satisfiability is decidable in polynomial time
+\cite{KozenPalsbergSchwartzbach94,PalsbergOKeefe95,PalsbergWandOKeefe97}, and plain
+entailment (TLCA Problem~16 \cite{Rehof06TLCA}) was recently shown decidable and
+\coNExp-complete \cite{NSSE26}. Existential entailment has remained open since 1996: Trifonov
+and Smith gave only a sound approximation \cite[Section~1]{TrifonovSmith96}; F\"ahndrich and
+Aiken noted that no complete algorithm was known \cite[Section~3.2]{FahndrichAiken96}; Su
+observed that virtually nothing was known beyond plain-entailment lower bounds and suggested
+possible undecidability \cite[Section~7.2.2]{Su02}; and Priesnitz called constrained-type
+subtyping a prominent open problem \cite[Section~1.4.2]{Priesnitz04}. Indeed, the full
+first-order theory is undecidable \cite{SuAikenNiehrenPriesnitzTreinen02}, already at its
+$\exists\forall$ fragment \cite{Zhao26S2}; existential entailment lies inside the decidable
+$\forall\exists$ frontier with conjunctive antecedent and consequent.
 
-\input{figures/intro-shift}
+\subparagraph*{Why hidden variables change the problem.}
+Unlike plain entailment---where a conjunctive consequent splits into independent
+inequalities---an existential consequent $\exists\bar z.\,\psi$ cannot be split, because one
+witness $\bar z$ must satisfy all of $\psi$ simultaneously. Even one hidden variable encodes
+an \emph{infinite} family of non-local conditions on the visible trees. For binary covariant
+$f$, take
+\[
+  \psi\ =\ x\le z\ \land\ z\le y\ \land\ z\le f(z,z),
+  \qquad x,y\ \text{visible},\quad z\ \text{hidden}.
+\]
+Write $x\cdot w$ for the subtree of $x$ at path $w\in\{0,1\}^*$ (with $x\cdot w=\Bot$ if
+$w\notin\dom(x)$). Because $z\le f(z,z)$ forces $z$ to be top-free and places every subtree
+of $z$ below $z$, we have $\exists z.\,\psi$ iff $x$ is top-free and $x\cdot w\le y$ for
+\emph{every} path $w$ (\cref{ex:shift}), with the join $\hat x$ of all subtrees of $x$ as
+least witness. Top-freeness is essential: at $x=y=\Top$ every subtree lies below $y$, yet no
+witness exists. Thus $\varphi_1=x\le y$ does not entail $\exists z.\,\psi$ (countermodel
+$x=y=f(f(\Bot,f(\Bot,\Bot)),\Bot)$, \cref{fig:shift}), whereas
+$\varphi_2=x\le y\land x\le f(x,b)\land b=\Bot$ entails it via $z=x$. Canonical-bound or
+syntactic tests \cite{TrifonovSmith96,Pottier01} are inherently incomplete on such queries.
 
-\paragraph{An Open Problem}
-In non-structural subtyping, $\Bot\le t\le\Top$ relates trees of different
-shapes. Plain non-structural subtype entailment was posed as an open problem
-in 1996 \citep{Rehof96TLCA}, and \citet{Zhao26} decides it for one
-constructor of any arity and variance. The existential
-problem has been open since the same year. \citet[Section~1]{TrifonovSmith96}
-``leave open the question whether it is decidable'' and decide a sound
-approximation. \citet[Section~3.2]{FahndrichAiken96} write that ``no complete
-algorithm is known''. \citet[Section~7.2.2]{Su02} writes that ``for
-existential entailment and subtyping constrained types, virtually nothing is
-known at this point, except the lower bounds carried over from entailment'',
-and that for non-structural subtyping the problem ``may in fact be
-undecidable'', because an alternative undecidability proof for the
-first-order theory appears to use a single quantifier alternation.
-\citet[Section~1.4.2]{Priesnitz04} calls subtyping of constrained types a
-``prominent open problem''. The first-order theory is indeed undecidable,
-already over $\BF$ with $f$ binary and covariant, in all three tree classes
-\citep{SuAikenNiehrenPriesnitzTreinen02}, but with six quantifier blocks and a
-matrix with disjunctions and negations, whereas existential entailment has one
-alternation, and its antecedent and consequent are conjunctions. Over feature
-trees, existential entailment is decided by an inclusion of finite automata
-\citep{MullerNiehrenTreinen98,MullerNiehrenTreinen01}, in a setting where a
-fresh feature is always available, which a constructor of fixed arity does not
-offer (\cref{sec:rel}).
+\input{figures/shift}
 
-\paragraph{Our Result}
-We fix one constructor $f$ of arity $n\ge0$ and a \emph{variance}
-$c:\{0,\ldots,n-1\}\to\{0,1\}$, which makes each argument covariant or
-contravariant; the arrow is $n=2$ with $c(0)=1$ and $c(1)=0$
-(\cref{sec:bg-trees}). Trees may be infinite unless stated otherwise.
+\subparagraph*{Main results.}
+We decide existential entailment over $\BFT$ for binary covariant $f$ across arbitrary,
+regular, and finite trees, with singly exponential counterexamples. Let $v$ and $h$ be the
+numbers of visible and hidden variables in flat systems $\varphi$ and $\psi$, and put
+\begin{equation}
+  \label{eq:exponent}
+  E(v,h)=1+(2m^2+2l^2+7m+6l+10)(m+l+2)^2,\qquad m=2v,\quad l=2(v+h).
+\end{equation}
+A \emph{counterexample word} (\cref{def:certificate}) is a word over $\{0,1\}$, or two words
+joined by a separator $\sep$, paired with one or two signed visible variables certifying the
+failure of one of the three conditions of \cref{sec:horn}.
 
-\begin{theorem}[Main theorem]\label{thm:intro-main}
-For every arity $n\ge0$ and every variance $c$, existential entailment
-$\varphi\entails\Exists\psi$ over $\BFT$ is decidable over arbitrary, over
-regular, and over finite trees. Over $\BF$, the same holds when $f$ is
-covariant. If $\varphi$ and $\psi$ are satisfiable in the tree class considered
-and the entailment fails, then the failure is certified by a
-\emph{counterexample word} of length at most $E_3(O(s))$: a word over the
-argument positions of $f$, or two such words joined by a separator, which
-determines a countermodel (\cref{def:as-certificate}). Here
-$E_3(x)=2^{2^{2^x}}$, $s$ is the number of variables after flattening, every
-introduced name and every hidden variable included, and the constant does not
-depend on $n$.
+\begin{theorem}[Main theorem; mechanized]\label{thm:main}
+Let $f$ be binary and covariant, and let $\Cls$ be the class of arbitrary, regular, or
+finite trees over $\BFT$.
+\begin{enumerate}[(1)]
+\item Existential entailment $\varphi\entails_{\Cls}\exists\bar z.\,\psi$ between flat
+  systems is decidable.
+\item If $\varphi$ has no solution in $\Cls$, entailment holds; if $\varphi$ has one and
+  $\psi$ has none, it fails. If both are satisfiable in $\Cls$ and entailment fails, there is
+  a counterexample word of length at most $2^{E(v,h)}+1$.
+\item Whenever $\varphi$ is satisfiable in $\Cls$, every counterexample word determines at
+  most two visible observations holding in some solution of $\varphi$ in $\Cls$ and in no
+  assignment extending to a solution of $\psi$; hence entailment fails in $\Cls$.
+\end{enumerate}
 \end{theorem}
 
-\Cref{sec:as} defines counterexample words (\cref{def:as-certificate}),
-states the theorem precisely (\cref{thm:as-main}), shows that every
-counterexample word yields a countermodel (\cref{lem:as-countermodel}), and
-assembles the proof. The theorem needs no restriction on the polarity of
-the variables: a variable may occur both co- and contravariantly, in the
-antecedent and in the consequent. In particular, it decides the subsumption of
-\citet{TrifonovSmith96} between constrained types over $\Bot$, $\to$ and
-$\Top$, and the correctness of simplifications of such types
-(\cref{sec:ap}). We do not claim the signature $\BF$ with a contravariant
-argument; \cref{rem:tc-gadget-needed} explains why the reduction to $\BFT$
-needs covariance.
+The bound is uniform across all three tree classes and holds verbatim for any covariant arity.
+Combined with polynomial-time satisfiability and local witness checks (\cref{sec:complexity}),
+and hardness inherited from plain entailment \cite{NSSE26} via a mechanized embedding, it
+establishes completeness (\cref{tab:results}; \cref{sec:general} gives the general cases).
 
-\paragraph{Bounds and Complexity}
-\Cref{prop:as-bounds} refines the theorem. Only two kinds of failure, both
-described in \cref{sec:intro-overview}, have triply exponential bounds:
-failures of condition \CondU\ and \emph{mortal holes}. The larger bound belongs
-to the mortal holes, the only case that needs a new compression technique; all
-other failures have singly exponential witnesses. The complexity of the
-problem is treated in a separate part of the paper, which is not mechanized and
-which the main theorem does not use (\cref{sec:cx}). There we show that the
-decision procedure need not enumerate words: a nondeterministic search builds a
-witness level by level, keeping only a summary of each level, and runs in
-2-EXPSPACE, hence in 3-EXPTIME (\cref{prop:cx-search,thm:cx-upper}); for plain
-entailment this saves one exponential in space over the procedure of
-\citet{Zhao26} (\cref{rem:cx-plain}). For a unary constructor, $n=1$,
-witnesses are singly exponential and the problem is in PSPACE, for both
-variances and all three tree classes (\cref{thm:cx-unary}), and for $n=0$ it is
-a finite enumeration (\cref{rem:cx-nullary}). On the other side, shortest
-counterexample words can have length $2^{\Omega(s)}$ (\cref{prop:cx-length}),
-and the problem is PSPACE-hard for every fixed arity $n\ge2$, already with $f$
-covariant, by explicit reductions that use the additional arguments of $f$;
-bare padding of a binary construction does not suffice (\cref{thm:cx-hard} and
-\cref{ex:cx-padding}). The gap between PSPACE and 2-EXPSPACE, the gap between
-singly and triply exponential witnesses, and hardness for $n=1$ remain open.
+\begin{theorem}[Complexity; on paper]\label{thm:complexity}
+For binary covariant $f$ over $\BFT$ and each tree class, existential entailment between flat
+systems, between systems of type expressions, and subsumption of constrained types are
+\coNExp-complete. Shortest counterexample words can have length $2^{\Omega(s)}$, already for
+plain entailment ($h=0$) with finitely satisfiable antecedents.
+\end{theorem}
 
-\paragraph{Mechanization}
-The decidability results are checked in the Lean~4 proof assistant
-\citep{MouraUllrich21} with Mathlib \citep{Mathlib20}: over $\BFT$ for every
-arity, arity zero included, every variance and all three tree classes, and
-over $\BF$ with $f$ covariant (\cref{sec:mechanization}). Each of the six
-procedures is a computable definition with a correctness theorem without
-premises, and plain entailment is decided as the special case without hidden
-variables. The paper and Lean follow the same proof routes, including anchored
-compression, the explicit search bounds, flattening, and the applications.
-Every numbered result before \cref{sec:cx} has a corresponding declaration
-in the paper--Lean contract (\cref{app:lean}); the contract checks labels and
-numbered items. The complexity results and the bounds that are
-sharper than those of the main theorem are collected in \cref{sec:cx}, a
-separate part that is not mechanized and that no earlier result uses.
-The worked examples illustrate the definitions and the role of the hypotheses,
-and the remarks marked as informal give intuition; the proofs do not depend on
-them.
-
-\subsection{Overview of the Proof}\label{sec:intro-overview}
-
-The proof follows a single route for all arities and variances
-(\cref{fig:intro-overview}). Right after the characterization, it reduces the
-other tree classes and the signature $\BF$ to $\BFT$ and arbitrary trees, and
-it works in this one setting from then on. We end
-in the hole problem of the plain-entailment proof~\citep{Zhao26}, whose readers, holes and bounds
-\cref{sec:bg} recalls: a \emph{reader} is a deterministic automaton with
-rejected states and an admission relation on pairs of states; a
-\emph{comparison} of a word $w$ is a pair of cuts $(s,e)$, $s<e$, such that the
-suffix after $e$ is a prefix of the suffix after $s$; and a \emph{hole} is a
-rejected word without an admitted comparison. That proof bounds a
-shortest hole in three steps: a short rejected tail, a bound on the
-\emph{depth}, a measure of nested repetition, and a compression of words of
-bounded depth. What is new here is that some of our holes must also
-\emph{contain} a comparison of a particular kind, and that a single word may
-be dead because of a comparison with itself.
-
-\begin{figure}[tbp]
+\begin{table}[t]
+\caption{Overview of results. ``Lean'' marks theorems proved in the mechanization
+(\cref{sec:mechanization}), and ``paper'' marks results proved on paper only. Bounds apply to
+failures when both systems are satisfiable in the class. Here $s=v+h$, $E$ is
+\eqref{eq:exponent}, and $P(s)=2^{11}(s+1)^4$. Every row covers arbitrary, regular, and finite
+trees. At arity zero every row lies in polynomial time; at arity one complexity is open
+(paper).}
+\label{tab:results}
 \centering
 \small
-\hyphenpenalty=10000\relax
-\begin{tikzpicture}[
-    node distance=6mm,
-    >=Stealth,
-    stepbox/.style={draw, rounded corners=2pt, align=flush center,
-                 text width=0.62\linewidth, inner sep=3pt, font=\small},
-    ubox/.style={draw, rounded corners=2pt, align=flush center,
-                 text width=0.25\linewidth, inner sep=3pt, font=\footnotesize},
-    thm/.style={right, font=\footnotesize, inner sep=2pt}]
-  \node[stepbox] (prob)
-    {\textbf{Existential entailment} $\varphi\models_{\mathcal D}\Exists\psi$
-     in a tree class $\mathcal D$, over $\BFT$ with any arity and variance, or
-     over $\BF$ with $f$ covariant};
-  \node[stepbox, below=of prob] (ent)
-    {\textbf{One setting} (\cref{sec:tc})\\
-     $\varphi\entails\Exists\psi$ over $\BFT$ and arbitrary trees,
-     $\varphi$ and $\psi$ satisfiable};
-  \node[stepbox, below=of ent] (ch)
-    {\textbf{Leaf cones and the characterization}
-     (\cref{sec:lf,sec:ch})\\
-     \CondI\ the forced visible atoms of $\psi$ are forced by $\varphi$;
-     \CondU\ no live seed derives a forbidden root of $\psi$;
-     \CondII\ every visible $\psi$-consequence of a live seed lies in its
-     $\varphi$-closure};
-  \node[stepbox, below=of ch] (ex)
-    {\textbf{Automata and holes} (\cref{sec:sm,sec:ex})\\
-     \CondI\ is an inclusion of automata; under \CondU, \CondII\ says that no
-     extracted two-word instance $I_{pq}$ has a hole, with self events and
-     forced target heads};
-  \node[stepbox, below=of ex] (nm)
-    {\textbf{Three cases} (\cref{sec:nm})\\
-     $I_{pq}$ has a hole iff it has a short hole, found through a branching
-     state, a lasso or the pump, or a mortal hole};
-  \node[stepbox, below=of nm] (mo)
-    {\textbf{One separator word of bounded depth} (\cref{sec:mo})\\
-     mortal holes $(u,t)$ are the $\Pi$-holes $u\sep t$ of one reader; their
-     depth is bounded, and anchored compression bounds their length};
-  \node[ubox, right=5mm of ex] (u)
-    {\textbf{\CondU}: unit readers and the plain-entailment bounds
-     (\cref{sec:un}, \cref{thm:un-decidable})};
-  \draw[<->] (prob) -- node[thm]{\cref{thm:tc-regular,thm:tc-finite,thm:tc-gadget}} (ent);
-  \draw[<->] (ent) -- node[thm]{\cref{thm:ch-characterization}} (ch);
-  \draw[<->] (ch) -- node[thm]{\cref{thm:ex-reduction}} (ex);
-  \draw[<->] (ex) -- node[thm]{\cref{thm:nm-three-cases}} (nm);
-  \draw[<->] (nm) -- node[thm, align=left]{mortal branch,
-    \cref{thm:mo-decide}} (mo);
-  \draw[<->] (ch.east) -| (u.north);
-\end{tikzpicture}
-\caption{The route of the proof. The first double arrow reduces every tree
-class, and the signature $\BF$ with $f$ covariant, to satisfiable systems over
-$\BFT$ and arbitrary trees: regular trees agree with arbitrary trees, finite
-trees add two finite-satisfiability tests, and a gadget on every variable
-reduces $\BF$ to $\BFT$. Each further double arrow is an equivalence, labeled
-with the result that proves it, or for condition \CondU\ with its box; the
-last vertical one concerns only the mortal branch of the case split, whose
-short holes are found directly. Condition \CondU\ leaves the main route: it is
-a hole problem of the kind solved for plain entailment, decided by the bounds
-of \citet{Zhao26}. Here $p,q$ range over the visible signed variables.
-\Cref{sec:as} assembles the steps.}
-\Description{Six boxes connected by double arrows, each labeled with a
-theorem, lead from existential entailment in a tree class, over the signature
-with top or over the signature without top, to the single setting of
-satisfiable systems over the signature with top and arbitrary trees, then to
-the characterization by three conditions on leaf cones, to automata and
-two-word hole problems, to a case split into short holes and mortal holes,
-and, for the mortal branch, to holes of one separator word of bounded depth. A
-side box, reached from the characterization, decides condition (U) by unit
-readers and the plain-entailment bounds.}
-\label{fig:intro-overview}
-\end{figure}
-
-\paragraph{Leaf cones}
-Over $\BF$ with $f$ covariant, a tree is its set of constructor positions,
-solution sets are closed under unions and intersections, and every literal
-becomes a set of implications with one premise (\cref{rem:ch-one-sign}).
-With $\Top$ and variance, a literal can relate a leaf $\Top$ of one tree to a
-leaf $\Bot$ of another, and one set of positions no longer describes a tree.
-We restore a Horn structure for every arity and variance by describing a tree
-$t$ through
-its two \emph{leaf cones}: the words whose path meets a leaf of $t$ of
-\emph{sign}~$0$, and those whose path meets a leaf of sign~$1$, where the sign
-of a leaf combines its label, $\Top$ or $\Bot$, with the polarity of its path.
-The two cones are disjoint and closed under extension, every such pair of sets
-is the pair of exactly one tree, and the order of variance $c$ adds leaves of
-sign~$0$ and removes leaves of sign~$1$ (\cref{thm:lf-representation}). An
-\emph{atom} $(v^\pm,w)$ says that $w$ lies in a cone of $v$. Every literal
-becomes \emph{pure moves}, implications between atoms that copy, push or pop
-the first letter of the word as on a stack, together with \emph{facts}, atoms
-that every solution contains, and \emph{forbidden roots}, atoms that none
-contains (\cref{lem:lf-clauses}). The only all-negative binary clauses are the
-exclusions of opposite atoms, which are the same for every system. So least models are
-closures of seeds, every atom of a closure has a single seed
-(\cref{lem:lf-closure}), every pure move has a dual of opposite sign
-(\cref{lem:lf-duality}), and two derivations that collide in an exclusion can
-be merged into one (\cref{lem:lf-collision}).
-
-\paragraph{Three conditions}
-Collision return turns every obstruction to extending a solution of $\varphi$
-into an obstruction at a single seed. If both systems are satisfiable,
-$\varphi\entails\Exists\psi$ holds iff three conditions hold
-(\cref{thm:ch-characterization}): \CondI, every visible atom that $\psi$
-forces is forced by $\varphi$; \CondU, $\psi$ derives no forbidden root from a
-visible atom that some solution of $\varphi$ contains; and \CondII, every
-visible atom that $\psi$ derives from such an atom lies in the least solution
-of $\varphi$ that contains it.
-
-\paragraph{Tree classes and the signature without top}
-The characterization concerns arbitrary trees over $\BFT$, and this one
-setting suffices (\cref{sec:tc}). A failure to extend has at most two seeds,
-and the at most two observations behind it are expressed by finite ground
-bounds. Adding finitely many regular
-ground bounds preserves the existence of a regular solution, by the graph
-equations of their presentations, so regular and arbitrary trees give the same
-answer (\cref{thm:tc-regular}). Adding finite ground bounds preserves finite
-satisfiability, for every variance (\cref{thm:tc-pinning}), which gives the
-dispatch of \cref{thm:tc-finite}; least models do not suffice here, since they
-are infinite in general. For $\BF$ with $f$ covariant, the
-literals $v\le y_v$ and $y_v\le f(y_v,\ldots,y_v)$ force $v$ to be free of
-$\Top$, and placing them on every visible and every hidden variable reduces
-$\BF$ to $\BFT$ in each tree class (\cref{thm:tc-gadget}).
-From here on, the proof works over $\BFT$ and arbitrary trees.
-
-\paragraph{Pushdown summaries}
-The pure moves form a pushdown system whose control states are the signed
-variables. Two deterministic automata summarize it: after reading a word
-$\gamma$, the \emph{upper automaton} of $p$ holds the signed variables reached
-from $p$ by popping $\gamma$, and after reading $\beta$ the \emph{lower
-automaton} of $q$ holds those from which $q$ is reached by pushing $\beta$.
-Every pure derivation splits at its lowest point into a \emph{pop head}, read
-by the first, and a \emph{push head}, read by the second, above a common
-suffix (\cref{lem:sm-lowest-point}). Variance adds a new reason for an atom to
-be dead. Besides a reachable forbidden root, or an opposite extension forced
-by the facts, which make an atom \emph{dead by support}, the closure of a seed
-$(p,w)$ may contain the opposite of an extension of the seed. For a seed that is not already dead
-by support, this happens exactly when two cuts of the single word $w$ form a
-comparison whose automaton states are related: a \emph{self event} (\cref{thm:sm-dead}). Intuitively, self
-events need contravariant directions (\cref{rem:sm-parity}), and the set of
-live words need not be regular (\cref{ex:sm-arrow}). Condition \CondI\ is an
-inclusion of automata, decided by a bounded search (\cref{prop:sm-decide}).
-
-\paragraph{Condition (U) as a hole problem}
-A failure of \CondU\ is a word $w$ such that $(p,w)$ is live in $\varphi$ and
-leads to a forbidden root in $\psi$. Liveness is the absence of deadness by
-support, a regular property, and of self events, which are comparisons of $w$.
-So the failures are exactly the holes of a single reader, the \emph{unit
-reader}, whose admitted comparisons are the self events
-(\cref{lem:un-holes}). It has the rejected-path property of \citet{Zhao26}, and
-the hole search of that paper, applied to the unit reader, decides \CondU\
-(\cref{thm:un-decidable}).
-
-\paragraph{Two-word holes with self events}
-A failure of \CondII\ consists of a live seed $(p,t)$, a pure derivation of
-$\psi$ from it to a visible atom $(q,u)$, and the fact that $(q,u)$ lies
-outside the closure of the seed in $\varphi$. Each part is read by automata on
-the two words: the derivation is a \emph{head event}, a pair of cuts at which
-$t$ and $u$ have equal suffixes; membership in the closure is an \emph{event},
-a pair of cuts $(s,e)$ at which the suffix of $t$ after $e$ is a prefix of the
-suffix of $u$ after $s$; and liveness of the seed forbids self events of $t$.
-So, once \CondU\ holds, \CondII\ fails iff an \emph{extracted instance}
-$I_{pq}$ of a hole problem for two words has a \emph{hole}: a safe spine $u$,
-a rejected target $t$, a head event, and neither an event nor a self event
-(\cref{def:ex-ss2self,thm:ex-reduction}). The target automaton marks a cut of
-the seed as rejected only while the seed is still a candidate, neither dead by
-support in $\varphi$ nor root-dead in $\psi$. Under \CondU\ this enriched
-rejection loses nothing, and it forces every pop head of $\psi$ to end before
-the first rejected cut, condition (FH) (\cref{lem:ex-fh}).
-
-\paragraph{Holes that are not mortal}
-Cut a hole $(u,t)$ at the first rejected cut of its target. By (FH) the rest
-$\theta$ of the target is a common suffix of both words, and what remains is a
-\emph{pre-hole}. Appending $\theta$ to a pre-hole creates no new event and no
-new self event, and it keeps an old one exactly when $\theta$ continues its
-\emph{overhang}, the part of one suffix that the other does not cover,
-periodically (\cref{lem:nm-continuation}). So the question is whether one safe
-continuation breaks every such periodicity obligation. If the spine ends
-in a \emph{branching} state, which reaches a cycle with a choice of letters, a
-breaking continuation exists by the theorem of \citet{FineWilf65}
-(\cref{lem:nm-breaker}). If it ends in a \emph{thin} state, long safe
-continuations follow finitely many lassos; a lasso that is not purely periodic
-breaks everything, and for a purely periodic lasso the \emph{pump} shortens
-the pre-hole itself, keeping the obligations broken (\cref{thm:nm-pump}).
-Short pre-holes are found by a finite graph (\cref{prop:nm-short-prehole}). In
-the remaining case the hole is \emph{mortal}: its spine ends in a state
-without an infinite safe continuation, and its target ends shortly after its
-first rejected cut (\cref{thm:nm-three-cases}). Outside the mortal case,
-holes are polynomial in the sizes of the automata, hence singly exponential
-in~$s$.
-
-\paragraph{Mortal holes}
-In a mortal hole the continuation is short, but the common suffix of the two
-words can be long, so the pair itself must be shortened, with both words
-together. We pack them into one word $u\sep t$ around a separator. Events and
-self events become comparisons of this word, and a head event becomes an
-\emph{anchored} comparison, one whose matched factor is followed by the
-separator (\cref{lem:mo-sep}). Mortal holes are exactly the
-\emph{$\Pi$-holes} of one reader, its holes with an anchored comparison whose
-state pair lies in a relation $\Pi$ (\cref{lem:mo-pi-reader}), and the short
-rejected tail bounds their depth by the depth theorem of \citet{Zhao26}
-(\cref{lem:mo-depth}). The bounded-depth compression of that paper keeps every negative
-condition but can delete the letters on which the anchored comparison depends
-(\cref{ex:mo-loses}). A \emph{positive channel} records the anchored witness
-at each level of the hierarchy (\cref{lem:mo-desub}). The channel is added to
-the information that this compression compares before it merges
-letters or deletes columns, so every shortening keeps some anchored witness.
-This gives the anchored compression theorem (\cref{thm:mo-anchored}) and a
-triply exponential bound on mortal holes (\cref{cor:mo-extracted}), the
-largest of our closed forms, which decides the two-word problem under (FH)
-(\cref{thm:mo-decide}).
-
-\paragraph{The running examples}
-Two examples recur through the paper (\cref{tab:intro-examples}). The first is
-the shift closure of \cref{ex:intro-shift}, for a covariant constructor; the
-second follows the antecedent $x\le x\to x$ for the arrow, in which $x$ occurs
-at both polarities. Informally, for a covariant constructor, and more generally
-on instances with a joint parity assignment, self events do not arise
-(\cref{rem:ch-parity,rem:sm-parity,rem:ex-covariant}); over $\BF$ the three
-conditions compare unions of solutions, least solutions, and closures of
-single positions (\cref{rem:ch-one-sign}).
-
-\begin{table}[tbp]
-\caption{The running examples.}
-\label{tab:intro-examples}
-\centering
-\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.54\linewidth}@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{.27\linewidth}
+                >{\raggedright\arraybackslash}p{.11\linewidth}
+                >{\raggedright\arraybackslash}p{.27\linewidth}
+                >{\raggedright\arraybackslash}p{.27\linewidth}@{}}
 \toprule
-Example & Sections & What it shows\\
+Signature and variance & Decidable & Counterexample words & Complexity\\
 \midrule
-\multicolumn{3}{@{}l}{\emph{Shift closure}: $\psi=x\le z\wedge z\le y\wedge
-  z\le f(z,z)$, with $f$ binary and covariant}\\
-\cref{ex:intro-shift} & \cref{sec:intro} & an existential entailment that is
-  an infinite family of plain entailments\\
-\cref{ex:sm-running} & \cref{sec:sm} & the signed system over $\BFT$ and its
-  pure derivations\\
-\cref{ex:un-running} & \cref{sec:un} & \CondU\ fails at $x=y=\Top$, and holds
-  once $y$ is restricted to trees without $\Top$\\
-\cref{ex:ex-running} & \cref{sec:ex} & \CondII\ fails by the hole $(01,1)$ of
-  an extracted instance, whose spine ends in a branching state\\
-\cref{ex:nm-running} & \cref{sec:nm} & the pre-hole $(0,\eps)$, its single
-  obligation, and, after \cref{lem:nm-breaker}, a breaker\\
-\cref{ex:as-running} & \cref{sec:as} & the procedure end to end: the hole word
-  $01\sep1$, its two pins, and the finite countermodel of
-  \cref{ex:intro-shift}\\
-\midrule
-\multicolumn{3}{@{}l}{\emph{The arrow}: the antecedent $x\le x\to x$}\\
-\cref{ex:lf-clauses,ex:lf-least} & \cref{sec:lf} & a single-seed
-  inconsistency\\
-\cref{ex:ch-arrow} & \cref{sec:ch} & the entailment
-  $x\le x\to x\entails\exists z\,(x\le z\to z)$, whose failure without the
-  antecedent needs collision return\\
-\cref{ex:sm-arrow} & \cref{sec:sm} & a nonregular set of dead words\\
-\cref{ex:un-arrow,ex:ex-arrow} & \cref{sec:un,sec:ex} & why admitted self
-  events and the enrichment of the target automaton are needed\\
+$\BFT$, $f$ binary covariant & Lean & $\le 2^{E(v,h)}+1$, Lean & \coNExp-complete, paper\\
+$\BFT$, $f$ covariant, any arity & Lean & $\le 2^{E(v,h)}+1$, Lean
+  & complete for arity $\ge2$, paper\\
+$\BFT$, any arity and variance & Lean & $\le 2^{P(s)}$, Lean
+  & complete for arity $\ge2$, paper \cite{NSSE26}\\
+$\BF$, $f$ covariant, any arity & Lean & $\le 2^{E(v+1,h+1)}+1$ after two guards, Lean
+  & in \coNExp, paper; hardness open\\
+Type expressions, constrained types & Lean & via flattening & as for flat systems, paper\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Contributions}
-\begin{itemize}[leftmargin=*]
-\item \emph{Decidability} (\cref{thm:intro-main}). Existential entailment is
-  decidable for one constructor of every arity and every variance over
-  $\BFT$, and over $\BF$ with $f$ covariant, in all three tree classes, with
-  triply exponential counterexample words. This settles the decidability
-  question of \citet{TrifonovSmith96} for semantic subsumption of constrained
-  types.
-\item \emph{Signed leaf cones} (\cref{sec:lf,sec:ch}). A representation of
-  trees of any variance in which every system is a Horn system with unary
-  rules, and a characterization of existential entailment by three conditions
-  on single seeds.
-\item \emph{Tree classes and $\BF$} (\cref{sec:tc}). Regular and finite
-  transfers for every variance, and a reduction of covariant $\BF$ to $\BFT$,
-  so that the rest of the proof works in one setting.
-\item \emph{Self events} (\cref{sec:sm,sec:un,sec:ex}). Deadness is deadness by
-  support or a self event, a comparison of one word with itself. Both
-  \CondU\ and \CondII\ become hole problems whose admissions include self
-  events, the second with an enriched rejection that makes target heads forced.
-\item \emph{Non-mortal holes} (\cref{sec:nm}). Breakers, lassos and a pump
-  with polynomial capacity give singly exponential witnesses outside the
-  mortal case.
-\item \emph{Anchored compression} (\cref{sec:mo}). Positive channels extend the
-  bounded-depth compression of \citet{Zhao26} to holes that must contain
-  an anchored comparison.
-\item \emph{Applications} (\cref{sec:ap}). Subsumption of constrained type
-  schemes and correctness of simplification are decidable, including arrow
-  types without any restriction on polarity.
-\item \emph{Mechanization} (\cref{sec:mechanization}). Computable decision
-  procedures for all six cases of \cref{thm:intro-main}, checked in Lean~4,
-  with a checked correspondence for every numbered result before
-  \cref{sec:cx}.
-\item \emph{Complexity}, not mechanized (\cref{sec:cx}). A 2-EXPSPACE decision
-  by summary search; PSPACE for $n\le1$; exponential shortest witnesses; and
-  PSPACE-hardness for every fixed arity $n\ge2$, already with $f$ covariant.
-\end{itemize}
+\subparagraph*{Proof architecture and what is new.}
+Plain entailment reduces to purely negative one-word holes \cite{NiehrenPriesnitz03,NSSE26},
+and disjunctive entailment to purely negative tuple holes \cite{Zhao26Sigma1}. Existential
+entailment adds a \emph{positive} structural requirement witnessing a derivation through
+hidden variables, which ordinary reverse-trie compression can destroy. \Cref{fig:overview}
+summarizes the five-step proof:
+\begin{enumerate}[(1)]
+\item \emph{Leaf cones and single-seed projection (\cref{sec:horn}).} Representing each tree
+  by its $\Top$- and $\Bot$-cones turns every constraint into \emph{unary} Horn rules on
+  atoms $(p,w)$. Because rules are unary, least closures decompose additively into
+  single-seed derivations, and sign duality reflects any hidden collision between two seeds
+  back to a visible implication (\emph{collision return}), characterizing entailment by three
+  single-seed conditions \CondI, \CondU, and \CondII.
+\item \emph{Pushdown summaries and two-word holes (\cref{sec:reading}).} Upper and lower
+  powerset automata summarize popping and pushing across a derivation's lowest point,
+  reducing \CondI\ and \CondU\ to reachability and (under \CondU) \CondII\ to holes of
+  \emph{extracted two-word instances}: a safe spine $u$ and target $t$ avoiding admitted
+  comparisons up to the target's first rejected cut while sharing an aligned \emph{head pair}.
+  For plain queries $x\le y$, the head match is trivial, $u=t$, and the problem collapses to
+  \cite{NSSE26} (\cref{prop:plain-query}).
+\item \emph{Non-mortal holes (\cref{sec:holes-nonmortal}).} Factoring a hole at the first
+  rejected cut splits off a shared suffix that must escape periodic traps $o^\omega$.
+  Fine--Wilf breakers (at branching states) and a \emph{factor-deletion pump} (at thin states
+  with purely periodic rays) yield polynomial-in-states holes.
+\item \emph{Mortal holes (\cref{sec:holes-mortal}).} Extending to a dead end forces linear
+  depth ($\le 2v+2s+1$). Our \emph{marked descent} splits dictionary blocks at the marked
+  offset on the shared reverse trie of \cite{Zhao26Sigma1} so the head pair survives
+  compression, while singleton action coding keeps word actions at $2^{O(s^2)}$ (avoiding
+  doubly exponential $N^N$), yielding the quartic exponent~$E$.
+\item \emph{Pinning and complexity (\cref{sec:certificates}).} Every failed extension is
+  already forced by at most two finite ground bounds. Graph pinning and ranked compilation
+  transfer results to regular and finite trees, and local witness checking gives
+  \coNExp-completeness.
+\end{enumerate}
 
-\paragraph{Organization}
-\Cref{sec:bg} fixes notation and recalls the results of \citet{Zhao26} that we
-use. The sections that follow form one argument. \Cref{sec:lf,sec:ch} turn
-trees into leaf cones and characterize existential entailment by three
-conditions on single seeds. \Cref{sec:tc} shows that the tree class and the
-signature $\BF$ do not change the problem, so that the remaining sections work
-over $\BFT$ and arbitrary trees. \Cref{sec:sm,sec:un,sec:ex} turn the three
-conditions into automata and hole problems, deciding \CondU\ on the way, and
-\cref{sec:nm,sec:mo}, the technical core, bound the holes of the two-word
-problem; \cref{sec:mo} assumes \cref{sec:bg-hierarchy}. \Cref{sec:as}
-assembles the decision procedure and proves the main theorem, and
-\cref{sec:ap} applies it to constrained types. All of this is mechanized.
-\Cref{sec:cx}, a separate part that is not mechanized and that nothing before
-it uses, gives sharper bounds and the complexity of the problem.
-\Cref{sec:mechanization,sec:rel,sec:concl} describe the mechanization and
-discuss related work and open problems. Omitted proofs are in the appendices,
-in the same order. A reader interested in the result and its use may go from
-\cref{sec:ch} to \cref{sec:tc,sec:as,sec:ap}.
+Our Lean~4 mechanization extends every decidability, witness-bound, and class-transfer result
+to arbitrary arity and variance, the top-free signature $\BF$, type expressions, and
+constrained-type subsumption over $\{\Bot,\to,\Top\}$ (\cref{sec:general,sec:mechanization}).
+
+\input{figures/overview}
+
+\subparagraph*{Conventions.}
+Statements are marked \emph{mechanized} if proved in Lean (possibly in greater generality)
+and \emph{on paper} otherwise (\cref{app:lean}). Main-text proofs highlight core ideas, with
+complete proofs in the appendices.

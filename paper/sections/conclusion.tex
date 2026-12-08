@@ -1,95 +1,17 @@
-%% conclusion -- summary; open problems: {bot,f} with a contravariant
-%% argument, the complexity and witness-length gaps, unary hardness, richer
-%% signatures; mechanization; implementation in type inference.
+\section{Conclusion and Open Problems}
+\label{sec:conclusion}
 
-\providecommand{\CondI}{\textup{(I0)}}
-\providecommand{\CondU}{\textup{(U)}}
-\providecommand{\CondII}{\textup{(II)}}
+Existential non-structural subtype entailment is decidable and \coNExp-complete for a binary
+covariant constructor with $\Bot$ and $\Top$ over arbitrary, regular, and finite trees, with
+counterexample words of length at most $2^{E(v,h)}+1$ for quartic $E$. Our Lean~4
+mechanization extends decidability, singly exponential witness bounds, and class transfers to
+any arity and variance, the top-free covariant signature $\BF$, type expressions, and
+constrained-type subsumption---resolving decidability of semantic subsumption over
+$\{\Bot,\to,\Top\}$ without polarity restrictions, open since 1996.
 
-\section{Conclusion}\label{sec:concl}
-
-We have shown that existential subtype entailment $\varphi\entails\Exists\psi$
-for one constructor is decidable over arbitrary, regular, and finite trees, for
-every arity and every variance over $\BFT$, and over $\BF$ when the
-constructor is covariant (\cref{thm:as-main}). Signed leaf cones turn every
-system into a Horn system with unary rules, and collision return reduces the
-entailment to three conditions on single seeds. Two of them become hole
-problems for finite readers. Condition \CondU\ is a hole problem of the
-kind solved for plain entailment~\citep{Zhao26}; condition \CondII\ is a hole problem for two words that share
-a suffix, in which a word can also obstruct itself through a self event. Holes
-that are not mortal are found through breakers, lassos and a pump, and are
-singly exponential. Mortal holes are packed around a separator into one word of
-bounded depth, and a compression that carries a positive channel up the
-hierarchy keeps the anchored comparison that a mortal hole must contain. The
-transfers to regular and finite trees hold for every variance, and a gadget
-reduces covariant $\BF$ to $\BFT$; both come before the hole problems, which
-are therefore solved in a single setting.
-
-\paragraph{The Signature without Top and a Contravariant Argument}
-We do not know whether existential entailment over $\BF$ is decidable when $f$
-has a contravariant argument. Neither omitting the literals $\Top\le u$ nor
-the gadget of \cref{thm:tc-gadget} reduces this case to $\BFT$
-(\cref{rem:tc-gadget-needed}): the gadget excludes leaves $\Top$ only
-because each covariant child of its variable lies below the variable itself.
-A decision for this case needs either a gadget that bounds the leaves of both
-polarities without $\Top$ literals, or a direct treatment of the cones of
-trees without $\Top$, in which every leaf is $\Bot$ but its sign still depends
-on the polarity of its path.
-
-\paragraph{Complexity}
-By the results of the part that is not mechanized (\cref{sec:cx}), the problem
-is PSPACE-hard for every fixed arity $n\ge2$ with $f$ covariant, and in
-2-EXPSPACE (\cref{thm:cx-hard,thm:cx-upper}). For $n\le1$ it is in PSPACE
-(\cref{thm:cx-unary,rem:cx-nullary}), but we know no lower bound for
-$n=1$: the reductions of \cref{thm:cx-hard} need two independent directions,
-and a unary constructor offers only one. Closing the gap between PSPACE and
-2-EXPSPACE for $n\ge2$ is open, as is the complexity for a fixed variance with
-a contravariant argument, for which we claim no lower bound.
-
-\paragraph{Witness Lengths}
-Shortest counterexample words are at most triply exponential
-(\cref{thm:as-main}), and they can be exponentially long
-(\cref{prop:cx-length}, not mechanized). Words for \CondI\ and holes that are not mortal are
-singly exponential, and the closed form for \CondU\ is at most the mortal
-closed form (\cref{prop:as-bounds}), which therefore gives the uniform bound
-of \cref{thm:as-main}. Whether mortal holes have a doubly exponential bound is open.
-The length bound of anchored compression is exponential in the depth and in
-the square of the dictionary size, and the dictionaries are exponential in
-the number of states and the depth; dictionaries of polynomial size would give
-a doubly exponential bound. Bounded depth and the subset structure of the
-automata do not give such dictionaries by themselves, and a different
-compression, or a direct analysis of the long common suffix of a mortal hole,
-may be needed. The words for \CondU\ come from the compression of \citet{Zhao26},
-whose bound has the same form, so an improvement of the overall bound would
-need it there as well. The exponential lower bound holds over arbitrary and
-regular trees; we have no superpolynomial lower bound over finite trees.
-
-\paragraph{Richer Signatures and Conclusions}
-Several constructors, possibly together with nullary base types, change the
-order on labels: incomparable constructors clash, and the leaf cones would have
-to record which constructor occurs at each position, while the polarity of a
-path would depend on the constructors along it. Entailment of disjunctions,
-$\varphi\entails\psi_1\vee\psi_2$, is not covered either: a disjunction is not
-a Horn clause, and the single-seed characterization of \cref{sec:ch} rests on
-the Horn form.
-
-\paragraph{Mechanization}
-The mechanized proof follows the paper's routes and covers every numbered
-result before \cref{sec:cx}, including flattening, the bounds in the number
-of variables, countermodels, and the applications. Its decision procedures
-are computable definitions, and the paper--Lean contract checks the
-correspondence (\cref{sec:mechanization,app:lean}). Mechanizing
-\cref{sec:cx}, in particular the smaller unit reader of
-\cref{sec:un-smaller}, the summary search of \cref{prop:cx-search} and the
-reductions of \cref{thm:cx-hard}, would make the complexity bounds machine
-checked as well.
-
-\paragraph{Implementation in Type Inference}
-The procedure of \cref{thm:as-main} is not meant to be run as stated. A
-practical subsumption or simplification checker could test satisfiability and
-condition \CondI\ by bounded searches, and then search for short holes of the
-unit readers and of the extracted instances. Each counterexample found can be
-checked directly and yields a countermodel (\cref{lem:as-countermodel}); only
-the absence of counterexamples depends on the bounds. Which of these cases arise in the constrained types produced by
-inference, and how often mortal holes or long words for \CondU\ are needed, are
-empirical questions that we leave open.
+Key open questions remain: whether the tighter exponent $E$ (rather than
+$P(s)=2^{11}(s+1)^4$ via \cite{Zhao26Sigma1}) holds for arbitrary variance; the complexity
+over $\BF$ at arity $n\ge2$ (since known hardness uses $z=\Top$ \cite{NSSE26}) and
+decidability of contravariant $\BF$; the complexity at arity one; tightening the gap between
+the $2^{\Omega(s)}$ lower bound and $2^{O(s^4)}$ upper bound on shortest witnesses; multiple
+constructors or non-chain base types; and practical algorithms avoiding exhaustive search.

@@ -1,92 +1,335 @@
-\section{The Mechanized Proof}
+\section{Correspondence with the Formalization}
 \label{app:lean}
 
-This appendix records the representation conventions, module layout, and
-generated correspondence with the paper. The scope, trusted statements, and
-commands for checking the development are given in \cref{sec:mechanization}.
+All declarations below reside in the namespace \texttt{DeciENSSE} of the accompanying
+repository, and names are relative to it. The formalization proves its results for a constructor of any
+arity $n$ and variance $c$; the main line of the paper is the specialization $n=2$ with
+constantly covariant $c$. A dagger marks rows whose Lean formulation differs from the paper's
+presentation, as explained after the table. Statements marked \emph{on paper} in
+\cref{sec:mechanization} have no row.
 
-\paragraph{Conventions}
-Variable carriers are finite: the public interface uses finite initial
-segments, and the core separates visible and hidden variables with the sum
-type $X\oplus Z$. Systems are lists of literals, interpreted conjunctively;
-ordering and repeated literals do not affect satisfaction. Regular trees are
-unfoldings of finite graphs, and finite trees are interpretations of finite
-terms. Subtrees are optional: a path outside the domain returns
-\lean{none}, so subtree identities can quantify over all paths. A default
-letter supplies an inhabited alphabet where a total canonical hierarchy or a
-periodic stream requires one; the periodic stream of a nonempty word is
-independent of that choice. Bounded searches are the executable form of the
-decision procedures. A decidability claim is a computable definition that
-returns a \lean{Decidable} instance built from these searches; a
-conditional claim is a computable function from decision procedures to
-decision procedures. The checker rejects entries that are not computable.
-These conventions recur in the
-\texttt{Form:} notes of \lean{DeciENSSE/Paper/*.lean}.
-
-\subsection{Module Map}
-\label{app:lean-modules}
-
-Paths in \cref{tab:lean-modules} are relative to \lean{DeciENSSE/}, except
-for the shared library \lean{DeciNSSE/}. A module name denotes its
-\texttt{.lean} file.
-
-\begin{table}[htbp]
-\caption{Module map of the library.}
-\label{tab:lean-modules}
+\begingroup
 \small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}>{\raggedright\arraybackslash}p{\dimexpr0.66\linewidth-2\tabcolsep\relax}@{}}
-\toprule
-Folder or module & Content\\
-\midrule
-\lean{Semantics}, \lean{Main}, \lean{NSSE}, \lean{Plain} & Public syntax, entailment relations, existential deciders, and plain entailment.\\
-\lean{Terms}, \lean{Flattening}, \lean{Subsumption}, \lean{TopFree} & Type expressions, flattening, constrained types and subsumption, and the gadget for the signature without top.\\
-\lean{Core/Main}, \lean{Core/Nullary}, \lean{Core/Basic} & Core deciders with the arity dispatch, root-label enumeration at arity zero, prefix sets, and covariant pushdown rules.\\
-\lean{Core/Full/} & Full-signature systems, signed translation, sandwich elimination, observations, ground bounds, and graph equations.\\
-\lean{Core/Mixed/} & Leaf cones, Horn closure, the three conditions, summaries, unit readers, extraction, tree-class transfers, and decision procedures.\\
-\lean{Core/Automata/} & Automaton moves, saturation, and powerset constructions.\\
-\lean{Core/Words/}, \lean{Core/Words/Self/} & Two-word instances, streams, periodicity, pre-holes, lassos, pumps, self events, and the combined hole bound.\\
-\lean{Core/Words/Mortal/} & Separator words, the $\Pi$-reader, depth, and the mortal bound.\\
-\lean{Anchored/} & Positive channels, exchange types, dictionaries, column summaries, anchored compression, and its closed form.\\
-\lean{Bounds}, \lean{Bounds/}, \lean{Certificate}, \lean{Counterexamples} & State counts, closed forms, counterexample words, and countermodels.\\
-\lean{Support/}, \lean{Examples/} & Auxiliary tree and graph constructions and interfaces to the shared library; proved and evaluated examples.\\
-\lean{Paper}, \lean{Paper/} & Contract declarations for the numbered results.\\
-\lean{DeciNSSE/} & Shared tree semantics, satisfiability, readers, hierarchies, and bounded hole search.\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Correspondence}
-\label{app:lean-map}
-
-The following table is generated from the contract declarations. Regenerate
-its rows from the repository root with:
-\begin{lstlisting}
-python3 scripts/contract.py --table paper/sections/lean-table.tex
-\end{lstlisting}
-The first column identifies the result and, where applicable, its numbered
-item; the second gives the fully qualified Lean declaration. The last column
-reproduces its \texttt{Form:} note, including local statement packaging beyond
-the global conventions above. For example, consistency separates avoidance
-of forbidden roots from the absence of exclusion pairs; self comparisons
-specialize cross comparisons to equal words; and conjunctions or structures
-collect claims made together in the paper. These are statement-form
-conventions, not alternative proof routes. Only existing contract entries
-produce rows; coverage is checked by the strict command in
-\cref{sec:mechanization}.
-
-{\small
 \setlength{\tabcolsep}{4pt}
-\setlength{\emergencystretch}{2em}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.30\linewidth}>{\raggedright\arraybackslash}p{\dimexpr0.53\linewidth-4\tabcolsep\relax}@{}}
-\caption{Generated paper--Lean correspondence. Statement-form notes are
-reproduced from the contract.}\label{tab:lean}\\
+\renewcommand{\arraystretch}{1.13}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{.34\linewidth}
+                   >{\raggedright\arraybackslash}p{\dimexpr.66\linewidth-8pt\relax}@{}}
 \toprule
-Result & Lean declaration & Form note\\
-\midrule\endfirsthead
+Paper statement & Lean declarations\\
+\midrule
+\endfirsthead
 \toprule
-Result & Lean declaration & Form note\\
-\midrule\endhead
-\bottomrule\endfoot
-\input{sections/lean-table}
+Paper statement & Lean declarations\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Trees, order, and classes (\cref{sec:prelim})$^\dagger$ &
+  \lean{Tree}, \lean{Tree.Le}, \lean{Characterization.treeLe_eq_gfp},
+  \lean{treeLe_iff_root_cases}, \lean{TreeClass}, \lean{TreeClass.Contains},
+  \lean{Characterization.toTree_range_iff}, \lean{Characterization.unfold_range_iff}\\
+Flat systems and existential entailment (\cref{def:entailment})$^\dagger$ &
+  \lean{ELit}, \lean{EConstraint}, \lean{ESat}, \lean{ExistsEntails},
+  \lean{ExistsEntailsReg}, \lean{ExistsEntailsFin}; core forms
+  \lean{Core.Full.LitT}, \lean{Core.Full.SatT}, \lean{Core.Full.SatisfiableIn},
+  \lean{Core.Full.ExistsEntailsT}, \lean{Core.Full.ExistsEntailsTIn},
+  \lean{existsEntails_iff_core}, \lean{TreeClass.existsEntailsTIn_iff_presentation}\\
+Class separation (\cref{sec:prelim}) &
+  \lean{Examples.cycle_classes}, \lean{Examples.unaryCycle_classes}\\
+Running example (\cref{ex:shift}, \cref{fig:shift}) &
+  \lean{Examples.shift_iff_subtrees_full}, \lean{Examples.shift_iff_suffixes},
+  \lean{Examples.shift_top_counterexample}, \lean{Examples.shiftClosure_least_witness},
+  \lean{Examples.shiftClosure_positions}, \lean{Examples.subtreeCountermodel_positions},
+  \lean{Examples.subtree_not_entails}, \lean{Examples.subtree_entails}\\
+Leaf representation (\cref{lem:cones}) &
+  \lean{Core.Mixed.leaf}, \lean{Core.Mixed.leaf_extension}, \lean{Core.Mixed.leaf_disjoint},
+  \lean{Core.Mixed.leaf_decode}, \lean{Core.Mixed.leaf_injective},
+  \lean{Core.Mixed.treeLe_iff_leaf}, \lean{Core.Mixed.leaf_bot}, \lean{Core.Mixed.leaf_top},
+  \lean{Core.Mixed.leaf_node_nil}, \lean{Core.Mixed.leaf_node_cons}\\
+Clause form (\cref{lem:clauses}) &
+  \lean{Core.Mixed.configSet}, \lean{Core.Mixed.Move}, \lean{Core.Mixed.Fact},
+  \lean{Core.Mixed.ForbiddenRoot}, \lean{Core.Mixed.IsSolution},
+  \lean{Core.Mixed.sat_iff_isSolution}, \lean{Core.Mixed.isSolution_iff_assignment}\\
+Least closures (\cref{lem:closures}) &
+  \lean{Core.Mixed.hull}, \lean{Core.Mixed.leastClosure}, \lean{Core.Mixed.seedClosure},
+  \lean{Core.Mixed.Live}, \lean{Core.Mixed.hull_least},
+  \lean{Core.Mixed.exists_isSolution_superset_iff}, \lean{Core.Mixed.projected_iff_hull},
+  \lean{Core.Mixed.extends_iff_hull}, \lean{Core.Mixed.reach_iff_moves},
+  \lean{Core.Mixed.moves_dual}; item~(2) is the definition of \lean{Core.Mixed.hull}\\
+Collision return (\cref{lem:collision}) &
+  \lean{Core.Mixed.collision_return}\\
+Deadness (\cref{cor:dead})$^\dagger$ &
+  \lean{Core.Mixed.dead_iff}, \lean{not_live_iff_unitDead_covariant},
+  \lean{live_iff_not_unitDead_covariant}, \lean{selfEvent_covariant},
+  \lean{reach_sign_covariant}\\
+Three conditions (\cref{def:conditions,thm:three}) &
+  \lean{Core.Mixed.CondI0}, \lean{Core.Mixed.CondU}, \lean{Core.Mixed.CondII},
+  \lean{Core.Mixed.existsEntailsT_iff_conditions}, \lean{Core.Mixed.condII_iff_moves}\\
+Isolated failures (\cref{app:horn}) &
+  non-entailment only: \lean{Examples.not_existsEntails_unconstrained_eqTop},
+  \lean{Examples.children_not_entails}; plain query: \lean{plainQuery_conditions}\\
+Runs, atomicity, duality, lowest point (\cref{lem:lowest}) &
+  \lean{Core.Automata.D}, \lean{Core.Automata.P}, \lean{Core.Automata.Q},
+  \lean{Core.Automata.pstep_atomic}, \lean{Core.Automata.qstep_atomic},
+  \lean{Core.Mixed.mem_P_iff_moves}, \lean{Core.Mixed.Q_flip}, \lean{moves_sign_covariant},
+  \lean{Core.Mixed.lowest_point_leaf}\\
+Pop bound and membership (\cref{lem:membership}) &
+  \lean{Core.Mixed.P_proper_prefix_forbidden}, \lean{Core.Mixed.P_eq_empty_of_not_unitDead},
+  \lean{Core.Mixed.factReachableVariables}, \lean{Core.Mixed.forbiddenPredecessors},
+  \lean{Core.Mixed.leastClosure_membership}, \lean{Core.Mixed.reach_forbiddenRoot_iff},
+  \lean{Core.Mixed.seedClosure_membership_of_live}, \lean{Core.Mixed.unitDead_iff_state}\\
+Satisfiability &
+  \lean{Core.Mixed.sat_iff_leastClosure}, \lean{Core.Mixed.decideSat},
+  \lean{Core.Mixed.decideSat_correct}, \lean{Core.Full.labelClashB_iff},
+  \lean{Core.Full.Covariant.satFinB_iff}\\
+\CondI\ by reachability (\cref{prop:condI}) &
+  \lean{Core.Mixed.FailureI0}, \lean{Core.Mixed.exists_short_failureI0},
+  \lean{Bounds.not_condI0_iff_short}\\
+Target automaton (\cref{def:target}) &
+  \lean{Core.Mixed.UnitDead}, \lean{Core.Mixed.RootDead},
+  \lean{Core.Mixed.TargetState}, \lean{Core.Mixed.targetDFA},
+  \lean{Core.Mixed.TargetUnitDead}, \lean{Core.Mixed.TargetRootDead},
+  \lean{Core.Mixed.targetRej}, \lean{Core.Mixed.targetUnit},
+  \lean{Core.Mixed.targetDFA_rej}, \lean{Core.Mixed.targetDFA_unit},
+  \lean{Core.Mixed.unitDead_prefix}, \lean{Core.Mixed.rootDead_prefix},
+  \lean{Core.Mixed.card_targetState}\\
+\CondU\ by reachability (\cref{prop:condU}) &
+  \lean{not_condU_iff_short_covariant}, \lean{exists_short_unitHole_covariant},
+  \lean{unitHole_iff_targetUnit_covariant}\\
+Two-word instances and holes (\cref{def:instance,def:fh})$^\dagger$ &
+  \lean{Core.Words.TwoWordInstance}, \lean{Core.Words.TwoWordInstance.firstRej},
+  \lean{Core.Words.TwoWordInstance.Event}, \lean{Core.Words.TwoWordInstance.HeadEvent},
+  \lean{Core.Words.TwoWordInstance.IsHole}, \lean{Core.Words.TwoWordInstance.ForcedHeads}\\
+Extracted instances (\cref{def:extracted})$^\dagger$ &
+  \lean{Core.Mixed.extractedInstance}, \lean{Core.Mixed.extractedInstance_forcedHeads},
+  \lean{Core.Mixed.extractedInstance_head}, \lean{Core.Mixed.extractedInstance_event_at_iff},
+  \lean{Core.Mixed.extractedInstance_selfEvent_at_iff},
+  \lean{extractedInstance_head_sign_covariant}\\
+Holes and \CondII\ (\cref{thm:reduction})$^\dagger$ &
+  \lean{Core.Mixed.extractedInstance_isHole_iff}, \lean{Core.Mixed.condII_iff_no_holes},
+  \lean{Core.Mixed.existsEntailsT_iff_no_extracted_hole},
+  \lean{Core.Mixed.extractedInstance_hole_countermodel}\\
+Plain queries (\cref{prop:plain-query}) &
+  \lean{plainQuery_conditions}, \lean{PlainQueryUnsafe}, \lean{plainQuery_isHole_iff}\\
+Continuation and pre-holes (\cref{lem:continuation,def:prehole,lem:decomposition})$^\dagger$ &
+  \lean{Core.Words.TwoWordInstance.firstRej_append},
+  \lean{Core.Words.TwoWordInstance.event_append_iff},
+  \lean{Core.Words.TwoWordInstance.hasHeadEvent_append},
+  \lean{Core.Words.TwoWordInstance.safeFrom_append},
+  \lean{Core.Words.TwoWordInstance.IsPreHole}, \lean{Core.Words.TwoWordInstance.Completes},
+  \lean{Core.Words.TwoWordInstance.CompletesSelf},
+  \lean{Core.Words.TwoWordInstance.hole_decomposition},
+  \lean{Core.Words.TwoWordInstance.preHole_complete}\\
+State kinds, breaker, rays (\cref{lem:breaker}) &
+  \lean{Core.Words.TwoWordInstance.Mortal}, \lean{Core.Words.TwoWordInstance.Branching},
+  \lean{Core.Words.TwoWordInstance.Thin}, \lean{Core.Words.TwoWordInstance.viable_iff},
+  \lean{Core.Words.TwoWordInstance.exists_breaker}, \lean{Core.Words.TwoWordInstance.IsRay},
+  \lean{Core.Words.TwoWordInstance.thin_isRay_iff},
+  \lean{Core.Words.TwoWordInstance.mortal_safe_word}\\
+Short pre-holes (\cref{lem:short-prehole}) &
+  \lean{Core.Words.TwoWordInstance.preHoleGraph},
+  \lean{Core.Words.TwoWordInstance.exists_short_preHole}\\
+Factor-deletion pump (\cref{thm:pump})$^\dagger$ &
+  \lean{Core.Words.TwoWordInstance.pump}, \lean{Core.Words.pumpBound},
+  \lean{Core.Words.pumpCapacity}, \lean{Core.Words.TwoWordInstance.partnered},
+  \lean{Core.Words.TwoWordInstance.unpartnered},
+  \lean{Core.Words.TwoWordInstance.shrink_spineEnd},
+  \lean{Core.Words.TwoWordInstance.shrink_partnered},
+  \lean{Core.Words.TwoWordInstance.shrink_spinePrefix},
+  \lean{Core.Words.TwoWordInstance.shrink_targetPrefix},
+  \lean{Core.Words.NonSelfSimilar.prepend_inj},
+  \lean{Core.Words.TwoWordInstance.unpartnered_ext},
+  \lean{Core.Words.TwoWordInstance.SelfSurvivorFree}\\
+Three cases (\cref{thm:three-cases})$^\dagger$ &
+  \lean{Core.Words.TwoWordInstance.NonMortalCase},
+  \lean{Core.Words.TwoWordInstance.IsMortalHole},
+  \lean{Core.Words.TwoWordInstance.three_cases},
+  \lean{Core.Words.TwoWordInstance.exists_short_hole_of_nonMortalCase},
+  \lean{Core.Words.pumpHoleBound}\\
+Dead ends (\cref{sec:holes-mortal}) &
+  \lean{Core.Words.Marked.hole_append}, \lean{Core.Words.Marked.exists_deadEnd_extension},
+  \lean{Core.Words.Marked.exists_deadEnd_hole}, \lean{Core.Words.Marked.mortal_of_deadEnd}\\
+Depth at a dead end (\cref{lem:depth}) &
+  \lean{Tuple.Holes.restLengths}, \lean{Core.Mixed.HoleBound.spine_lengths_le},
+  \lean{Core.Mixed.HoleBound.target_frontier}, \lean{Core.Mixed.HoleBound.target_lengths_le},
+  \lean{Core.Mixed.HoleBound.pair_depth_le},
+  \lean{Core.Mixed.HoleBound.extracted_deadEnd_depth},
+  \lean{Core.Mixed.HoleBound.exists_linear_depth_hole}\\
+Refinements and marked descent (\cref{lem:marked}) &
+  \lean{Tuple.Holes.Trie.Refines}, \lean{Core.Words.Marked.Mark},
+  \lean{Core.Words.Marked.parse_mark}, \lean{Core.Words.Marked.expand_mark},
+  \lean{Core.Words.Marked.MarkedDictionary}, \lean{Core.Words.Marked.markedDictionary},
+  \lean{Core.Words.Marked.exists_short_marked_of_actions},
+  \lean{Core.Words.Marked.actionLengthBound},
+  \lean{Core.Words.Marked.exists_marked_refinement_of_actions},
+  \lean{Core.Words.Marked.lift_comparison}\\
+Word actions (\cref{lem:actions}) &
+  \lean{Core.Mixed.ActionCodes}, \lean{Core.Mixed.atomic_codes}, \lean{Core.Mixed.flag_codes},
+  \lean{Core.Mixed.target_codes}, \lean{Core.Mixed.HoleBound.joint},
+  \lean{Core.Mixed.HoleBound.card_state}, \lean{Core.Mixed.HoleBound.card_codes},
+  \lean{Core.Mixed.HoleBound.extracted_actionBound}\\
+Recovering the hole (\cref{sec:holes-mortal}) &
+  \lean{Core.Mixed.HoleBound.hole_of_refines}, \lean{Core.Mixed.HoleBound.shorten_of_depth}\\
+Short extracted holes (\cref{thm:short-extracted}) &
+  \lean{Core.Mixed.extractedHoleExponent},
+  \lean{Core.Mixed.length_le_two_pow_extractedHoleExponent},
+  \lean{Core.Mixed.exists_short_deadEnd_hole},
+  \lean{Core.Mixed.exists_short_extracted_hole_of_mortalHole},
+  \lean{Core.Mixed.exists_short_extracted_hole},
+  \lean{Bounds.exists_short_extracted_hole_of_not_condII}\\
+Counterexample words and countermodels (\cref{def:certificate,lem:countermodels}) &
+  \lean{CounterexampleKind}, \lean{CounterexampleWord}, \lean{CounterexampleWord.length},
+  \lean{CounterexampleWord.observations}, \lean{CounterexampleWord.hull_model},
+  \lean{CounterexampleWord.observations_no_extension}, \lean{CounterexampleWord.countermodel}\\
+Two observations and pins (\cref{lem:two-observations}) &
+  \lean{Core.Mixed.Observation}, \lean{Core.Mixed.exists_observations_of_not_extends},
+  \lean{Core.Mixed.observation_bound_mixed}, \lean{CounterexampleWord.bounds}\\
+Tree classes (\cref{thm:classes})$^\dagger$ &
+  \lean{Core.Mixed.satisfiable_regular}, \lean{Core.Mixed.regularize},
+  \lean{Core.Mixed.existsEntailsTReg_iff_existsEntailsT},
+  \lean{Core.Full.GroundCompiler.extension}, \lean{Core.Full.Ranked.Extension.cycleClash_iff},
+  \lean{Core.Full.Ranked.Extension.lowerAt_original},
+  \lean{Core.Full.Ranked.Extension.upperAt_original},
+  \lean{Core.Full.finiteBoundPinning}, \lean{Core.Mixed.exists_finite_sat_groundBounds},
+  \lean{Core.Mixed.existsEntailsTFin_iff_not_satFin_or}, \lean{TreeClass.existsEntailsTIn_iff}\\
+Main theorem (\cref{thm:main})$^\dagger$ &
+  \lean{decideExistsEntails_correct}, \lean{decideExistsEntailsReg_correct},
+  \lean{decideExistsEntailsFin_correct}, \lean{decideExistsEntailsCovariant_correct},
+  \lean{exists_short_counterexampleWord_binary_covariant},
+  \lean{exists_short_counterexampleWord_covariant},
+  \lean{CounterexampleWord.countermodels_in}, \lean{CounterexampleWord.pinned_countermodels}\\
+The deciders' search (\cref{sec:mechanization}) &
+  \lean{Core.Mixed.BoundedEntailsAt}, \lean{Core.Mixed.existsEntailsT_iff_boundedAt},
+  \lean{Core.Mixed.decideCondU}, \lean{Core.Mixed.decideExistsEntails},
+  \lean{Core.Main.decideExistsEntails}, \lean{Core.Main.decideExistsEntailsReg},
+  \lean{Core.Main.decideExistsEntailsFin}, \lean{Core.Main.decideExistsEntailsIn}\\
+Plain entailment as a special case (\cref{cor:conexp}) &
+  \lean{liftConstraint}, \lean{query}, \lean{nsse_iff_ensse}, \lean{nsseReg_iff_ensseReg},
+  \lean{nsseFin_iff_ensseFin}, \lean{decideEntails_correct}, \lean{decideEntailsReg_correct},
+  \lean{decideEntailsFin_correct}; top-free variants \lean{nsseTopFree_iff_ensseTopFree},
+  \lean{nsseTopFreeReg_iff_ensseTopFreeReg}, \lean{nsseTopFreeFin_iff_ensseTopFreeFin},
+  \lean{decideEntailsTopFree_correct}, \lean{decideEntailsTopFreeReg_correct},
+  \lean{decideEntailsTopFreeFin_correct}\\
+Counterexample lengths for plain queries (\cref{cor:long}) &
+  \lean{plainQuery_certificate_kind}, \lean{plainQuery_certificate_length_iff}; in the
+  formalization of \cite{NSSE26}: \texttt{DeciNSSE.Complexity.ExpLowerBound.counterSystem},
+  \texttt{counterSystem\_length\_le}, \texttt{satisfiableFin\_counterSystem},
+  \texttt{counterSystem\_unsafe\_iff}, \texttt{counterSystem\_shortest\_hole}\\
+Variance, polarity, self-events (\cref{sec:general-variance})$^\dagger$ &
+  \lean{polarity}, \lean{Core.Full.signed}, \lean{Core.Mixed.signedSys},
+  \lean{Core.Mixed.moves_iff_signed}, \lean{Core.Mixed.moves_sign},
+  \lean{Core.Mixed.SelfEvent}, \lean{Core.Mixed.selfEvent_return},
+  \lean{Core.Mixed.return_selfEvent_of_not_unitDead}, \lean{Core.Mixed.dead_iff_unit_or_self}\\
+Unit reader and \CondU\ (\cref{sec:general-variance}) &
+  \lean{Core.Mixed.unitStructuralReader}, \lean{Core.Mixed.UnitState},
+  \lean{Core.Mixed.UnitHole}, \lean{Core.Mixed.unitStructuralReader_isHole_iff},
+  \lean{Core.Mixed.condU_iff_no_unitHole}, \lean{Core.Mixed.card_unitState},
+  \lean{Core.Mixed.unitActionCount}, \lean{Core.Mixed.unit_actionBound},
+  \lean{Core.Mixed.unit_stopped_depth}, \lean{Core.Mixed.unitBound},
+  \lean{Core.Mixed.lengthBound_one_le}, \lean{Core.Mixed.unitBound_le_quartic},
+  \lean{Core.Mixed.not_condU_iff_short}, \lean{Tuple.Holes.exists_short_hole}\\
+Signed translation, medians, and finite sat.\ (\cref{app:general})$^\dagger$ &
+  \lean{Support.Median.finite_treeMedian}, \lean{Core.Mixed.exists_finite_sat_groundBounds},
+  \lean{Core.Mixed.FinitePinning.sat_normalize_iff},
+  \lean{Core.Mixed.SignSelection.sat_iff_not_labelClash},
+  \lean{Core.Mixed.SignSelection.satFin_iff_signed}\\
+Arbitrary arity and variance (\cref{thm:general}) &
+  \lean{exists_short_counterexampleWord}, \lean{Bounds.wordExponent},
+  \lean{Bounds.condI0_exponent_le}, \lean{Bounds.unitBound_le_wordExponent},
+  \lean{Bounds.two_pow_extractedHoleExponent_succ_le},
+  \lean{exists_short_counterexampleWord_covariant}, \lean{CounterexampleWord.countermodels_in}\\
+Arity zero (\cref{sec:general-variance}) &
+  \lean{Core.Nullary.existsEntailsT_iff_labels}, \lean{Examples.nullary_yes},
+  \lean{Examples.nullary_no}\\
+The signature $\BF$ (\cref{thm:topfree}) &
+  \lean{TopFree}, \lean{TopFree.of_le_node}, \lean{TopFree.HasGuards},
+  \lean{TopFree.hasGuards_all}, \lean{TopFree.hasGuards_reg},
+  \lean{TopFree.hasGuards_fin}, \lean{FTree.isGuard_full}, \lean{TopFree.gadgetAnte},
+  \lean{TopFree.gadgetCons}, \lean{TopFree.existsEntailsTIn_iff_gadget},
+  \lean{decideExistsEntailsTopFree_correct}, \lean{decideExistsEntailsTopFreeReg_correct},
+  \lean{decideExistsEntailsTopFreeFin_correct},
+  \lean{exists_short_counterexampleWord_gadget_covariant},
+  \lean{exists_short_counterexampleWord_gadget}, \lean{Bounds.wordExponent_gadget},
+  \lean{CounterexampleWord.gadget_countermodels}\\
+Examples over $\BF$ (\cref{sec:general-topfree}) &
+  \lean{Examples.children_entails_topFree}, \lean{Examples.children_not_entails},
+  \lean{Examples.gadget_needs_covariance}\\
+Type expressions and flattening (\cref{sec:general-terms}) &
+  \lean{Term}, \lean{TermSystem}, \lean{ExistsEntailsTerm},
+  \lean{Flattening.existsEntailsTermIn_iff_flatten}, \lean{Flattening.flatSize_flatten_le},
+  \lean{decideExistsEntailsTerm_correct}, \lean{decideExistsEntailsTermReg_correct},
+  \lean{decideExistsEntailsTermFin_correct}, \lean{decideExistsEntailsTermTopFree_correct},
+  \lean{decideExistsEntailsTermTopFreeReg_correct},
+  \lean{decideExistsEntailsTermTopFreeFin_correct}\\
+Subsumption (\cref{thm:subsumption}) &
+  \lean{Scheme}, \lean{SubsumesIn}, \lean{Subsumes}, \lean{subsumesIn_iff},
+  \lean{subsumesIn_iff_of_not_subset}, \lean{decideSubsumes_correct},
+  \lean{decideSubsumesReg_correct}, \lean{decideSubsumesFin_correct},
+  \lean{decideSubsumesTopFree_correct}, \lean{decideSubsumesTopFreeReg_correct},
+  \lean{decideSubsumesTopFreeFin_correct}\\
+Subsumption of arrow schemes (\cref{sec:general-terms}) &
+  \lean{Examples.Identity.intro_subsumes}, \lean{Examples.Identity.intro_not_subsumes}\\
 \end{longtable}
-}
+\endgroup
+
+\subparagraph*{Differences of formulation.}
+\begin{itemize}
+\item \emph{Carriers, signs, and classes.} The public syntax uses $k$ visible variables
+  \texttt{Fin k} and a consequent over \texttt{Fin (k + h)}; the core works over arbitrary
+  finite types $X$ and $X\oplus Z$, where the main theorem is stated. Signed variables pair a
+  variable with a Boolean (\texttt{false} for the $\Top$-cone, \texttt{true} for the
+  $\Bot$-cone). The least closure is \lean{Core.Mixed.leastClosure}, and $\FctV$ is
+  \lean{Core.Mixed.factReachableVariables}. Regular and finite entailment quantify over
+  presentations (finite graphs and finite tree terms); \lean{Characterization.unfold_range_iff},
+  \lean{Characterization.toTree_range_iff}, and
+  \lean{TreeClass.existsEntailsTIn_iff_presentation} identify them with the tree classes of
+  \cref{sec:prelim}.
+\item \emph{Signed systems.} The signed translation $\chi^\pm$ of \cref{app:general} is
+  \lean{Core.Full.signed}, and its move system (omitting $r=\Bot$ and $r=\Top$) is
+  \lean{Core.Mixed.signedSys}; \lean{Core.Mixed.moves_iff_signed} identifies their moves, and
+  \lean{Core.Mixed.FinitePinning.sat_normalize_iff} gives the solution correspondence.
+\item \emph{Deadness.} The predicates \lean{Core.Mixed.UnitDead} and \lean{Core.Mixed.RootDead}
+  test forbidden-root derivations via \lean{Core.Mixed.forbiddenPredecessors} (signed
+  variables reaching a forbidden root by root-to-root moves), which coincides with $\NegV$ on
+  reachable runs.
+\item \emph{Self-comparisons.} Both \lean{Core.Words.TwoWordInstance} and extracted instances
+  carry the field \texttt{selfAdmit} for target self-comparisons across all variances. The
+  covariant instances of the main text correspond to empty \texttt{selfAdmit}, where
+  \lean{Core.Words.TwoWordInstance.CompletesSelf} and
+  \lean{Core.Words.TwoWordInstance.SelfSurvivorFree} hold trivially; at covariant variance,
+  \lean{selfEvent_covariant} and \lean{Core.Mixed.extractedInstance_selfEvent_at_iff} show
+  that no self-event ever occurs on a target with a first rejected cut.
+\item \emph{Finite pinning.} For covariant constructors, ranked-extension pinning is
+  \lean{Core.Full.finiteBoundPinning}; the general-variance transfer
+  \lean{Core.Mixed.existsEntailsTFin_iff_not_satFin_or} routes through signed translation and
+  tree medians (\lean{Core.Mixed.exists_finite_sat_groundBounds}).
+\item \emph{Search bounds.} The deciders search \CondU\ up to \lean{Core.Mixed.unitBound}
+  (the general-variance bound), whereas the tighter covariant bound $2^{E(v,h)}+1$ of
+  \cref{thm:main} is proved as a separate theorem on counterexample words.
+\end{itemize}
+
+\subparagraph*{Axioms.}
+{\raggedright Running \texttt{\#print axioms} on every declaration audited by
+\texttt{DeciENSSE/Audit.lean} reports only \texttt{propext}, \texttt{Classical.choice}, and
+\texttt{Quot.sound} (and for some, only \texttt{propext} and \texttt{Quot.sound}): the
+correctness theorems \lean{decideExistsEntails_correct},
+\lean{decideExistsEntailsTerm_correct}, \lean{decideSubsumes_correct}, and
+\lean{decideEntails_correct} (each with its five variants for \texttt{Reg}, \texttt{Fin},
+\texttt{TopFree}, \texttt{TopFreeReg}, and \texttt{TopFreeFin}), plus
+\lean{decideExistsEntailsCovariant_correct}; the bounds
+\lean{exists_short_counterexampleWord_binary_covariant},
+\lean{exists_short_counterexampleWord_covariant},
+\lean{exists_short_counterexampleWord_gadget_covariant},
+\lean{exists_short_counterexampleWord}, \lean{exists_short_counterexampleWord_gadget},
+\lean{Core.Mixed.exists_short_extracted_hole}, \lean{Core.Mixed.unitBound_le_quartic}, and
+\lean{Core.Mixed.not_condU_iff_short}; the countermodels
+\lean{CounterexampleWord.countermodels_in}, \lean{CounterexampleWord.pinned_countermodels},
+and \lean{CounterexampleWord.gadget_countermodels}; and the characterizations
+\lean{Core.Mixed.existsEntailsT_iff_conditions},
+\lean{Core.Mixed.existsEntailsT_iff_no_extracted_hole},
+\lean{Core.Mixed.existsEntailsTReg_iff_existsEntailsT},
+\lean{Core.Mixed.existsEntailsTFin_iff_not_satFin_or},
+\lean{TopFree.existsEntailsTIn_iff_gadget}, \lean{Flattening.existsEntailsTermIn_iff_flatten},
+\lean{subsumesIn_iff}, \lean{subsumesIn_iff_of_not_subset}, \lean{nsse_iff_ensse},
+\lean{nsseReg_iff_ensseReg}, \lean{nsseFin_iff_ensseFin}, and
+\lean{plainQuery_certificate_length_iff}.\par}

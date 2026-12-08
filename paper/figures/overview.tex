@@ -1,0 +1,47 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\footnotesize},
+  box/.style={draw,rounded corners=2pt,align=center,text width=27mm,
+    minimum height=12.5mm,inner sep=2.2pt},
+  wide/.style={draw,rounded corners=2pt,align=center,text width=38mm,
+    minimum height=11mm,inner sep=2.2pt},
+  key/.style={box,thick,fill=black!8},
+  keywide/.style={wide,thick,fill=black!8},
+  lab/.style={font=\scriptsize}]
+  % Top row: From entailment to holes
+  \node[box] (a) at (0,0) {entailment fails\\($\varphi,\psi$ satisfiable)};
+  \node[box] (b) at (36mm,0) {leaf-cone Horn\\conditions \CondI, \CondU, \CondII};
+  \node[key] (c) at (72mm,0) {DFA witness or\\extracted 2-word hole};
+  \node[box] (d) at (108mm,0) {at most two\\ground bounds};
+  \draw[<->,thick] (a)--(b);
+  \draw[<->,thick] (b)--(c);
+  \draw[->,thick] (c)--(d);
+  \node[lab,below=0.8mm of b] {\cref{sec:horn}};
+  \node[lab,below=0.8mm of c] {\cref{sec:reading}};
+  \node[lab,below=0.8mm of d] {\cref{sec:certificates}};
+  \node[anchor=west] at ($(a.north west)+(0,3.2mm)$)
+    {From entailment to holes and countermodels};
+
+  % Bottom row: Shortening a two-word hole
+  \node[anchor=west] at ($(a.north west)+(0,-21mm)$)
+    {Shortening a two-word hole (\cref{sec:holes})};
+  \node[key] (h0) at (0,-35.5mm) {extracted 2-word\\hole $(u,t)$};
+  \node[wide] (nm) at (47mm,-27.5mm) {non-mortal spine:\\breakers, rays, pump};
+  \node[wide] (mo) at (47mm,-43.5mm) {mortal spine: dead end,\\marked descent, actions};
+  \node[keywide] (sh) at (102.5mm,-35.5mm) {short witness $\le 2^{E(v,h)}+1$\\$\Rightarrow$ decidable \& \coNExp};
+  \draw[->,thick] (h0.east) -- ++(5.5mm,0) |- (nm.west);
+  \draw[->,thick] (h0.east) -- ++(5.5mm,0) |- (mo.west);
+  \draw[->,thick] (nm.east) -- ++(5.5mm,0) |- ($(sh.west)+(0,2mm)$);
+  \draw[->,thick] (mo.east) -- ++(5.5mm,0) |- ($(sh.west)+(0,-2mm)$);
+  \node[lab,above=0.4mm of nm] {\cref{sec:holes-nonmortal}};
+  \node[lab,below=0.6mm of mo] {\cref{sec:holes-mortal}};
+  \node[lab,below=0.8mm of sh] {\cref{sec:certificates}};
+\end{tikzpicture}
+\caption{Proof architecture for binary covariant $f$ over $\BFT$. Top: leaf-cone coordinates
+reduce entailment between satisfiable systems to finite-automaton reachability and extracted
+two-word holes, whose observations localize countermodels to at most two finite ground bounds.
+Bottom: a two-word hole is shortened according to whether its spine can continue safely
+forever (yielding a polynomial-in-states hole) or is mortal (compressed via marked descent
+with singleton action coding).}
+\label{fig:overview}
+\end{figure}

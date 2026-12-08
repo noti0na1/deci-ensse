@@ -1,0 +1,89 @@
+\section{Preliminaries}
+\label{sec:prelim}
+
+\subparagraph*{Words.}
+Write $\eps$ for the empty word, $\len w$ for length, and $w[k]$ ($0\le k<\len w$) for the
+$k$-th letter. The \emph{cuts} of $w$ are $0,\dots,\len w$; at cut $i$, $\wpre wi$ is the
+prefix and $\wsuf wi$ the remaining suffix (the \emph{rest}), and $\wsub wi{i'}$ is the
+factor between $i\le i'$. Write $u\pre v$ when $u$ is a prefix of $v$, and concatenate by
+juxtaposition. Infinite words $\xi=\xi[0]\xi[1]\cdots$ use the same prefix/rest notation,
+with $u\xi$ prepending $u$ and $o^\omega=oo\cdots$ for nonempty $o$.
+
+\subparagraph*{Trees and non-structural subtyping.}
+For binary $f$, paths lie in $\{0,1\}^*$. A \emph{tree} is a labeling $t:\dom(t)\to\BFT$ of a
+nonempty prefix-closed set $\dom(t)\subseteq\{0,1\}^*$ where each $f$-node has children $w0$
+and $w1$ in $\dom(t)$, while $\Bot$- and $\Top$-nodes (\emph{leaves}) have none. Write
+$t\cdot w$ for the subtree at $w$. A tree is \emph{finite} if $\dom(t)$ is finite,
+\emph{regular} if it has finitely many distinct subtrees, and \emph{top-free} if no position
+has label $\Top$. Write $\Trees$, $\TreesReg$, and $\TreesFin$ for arbitrary, regular, and
+finite trees, and $\Omega$ for the infinite regular tree labeled $f$ everywhere.
+
+The subtype order $t\le t'$ compares labels at every common position
+$w\in\dom(t)\cap\dom(t')$ under $\Bot<f<\Top$; equivalently, $\le$ is the greatest relation
+$R$ such that $t\mathrel Rt'$ implies $t=\Bot$, $t'=\Top$, or $t=f(t_0,t_1)$, $t'=f(t'_0,t'_1)$
+with $t_0\mathrel Rt'_0$ and $t_1\mathrel Rt'_1$. It is a partial order with least element
+$\Bot$ and greatest element $\Top$, and is \emph{non-structural} because
+$\Bot\le f(t_0,t_1)\le\Top$ relates leaves to constructor trees of any depth.
+
+\subparagraph*{Flat systems and existential entailment.}
+A \emph{flat system} over a finite variable set $V$ is a finite conjunction of literals
+\[
+  x\le y,\qquad f(x_0,x_1)\le y,\qquad y\le f(x_0,x_1),\qquad x=\Bot,\qquad x=\Top,
+\]
+with $x=f(y,z)$ abbreviating $f(y,z)\le x\land x\le f(y,z)$. A \emph{solution} of $\chi$ in a
+class $\Cls$ is an assignment $V\to\Cls$ satisfying every literal; $\chi$ is \emph{satisfiable
+in $\Cls$} if one exists. Nested type expressions reduce to flat systems by naming
+subexpressions (\cref{sec:general-terms}).
+
+Let $X$ and $Z$ be disjoint finite sets of \emph{visible} and \emph{hidden} variables
+($v=\len X$, $h=\len Z$, $s=v+h$), $\varphi$ a flat system over $X$ (the \emph{antecedent}),
+and $\psi$ a flat system over $X\cup Z$ (the \emph{consequent}); visible variables need not
+appear in $\varphi$.
+
+\begin{definition}[Existential entailment]\label{def:entailment}
+For a tree class $\Cls$, $\varphi\entails_\Cls\exists Z.\,\psi$ holds if every solution
+$\rho:X\to\Cls$ of $\varphi$ extends, via some $\sigma:Z\to\Cls$, to a solution
+$\rho\cup\sigma$ of $\psi$. An assignment $\rho:X\to\Trees$ is \emph{extensible} if some
+$\sigma:Z\to\Trees$ makes $\rho\cup\sigma$ solve $\psi$.
+\end{definition}
+
+Extensibility always refers to $\Trees$, and we omit the subscript $\Trees$. Entailment holds
+vacuously if $\varphi$ is unsatisfiable in $\Cls$, and fails if $\varphi$ is satisfiable in
+$\Cls$ while $\psi$ is not. Unlike plain entailment ($Z=\varnothing$, $\psi=\{x\le y\}$), the
+classes separate: empty $\varphi$ and $z=f(z,z)$ hold over $\Trees$ and $\TreesReg$ (via
+$z=\Omega$) but fail over $\TreesFin$.
+
+\begin{example}[The running example]\label{ex:shift}
+Take $\psi=x\le z\land z\le y\land z\le f(z,z)$ over $X=\{x,y,b\}$ and $Z=\{z\}$. Then
+$\exists z.\,\psi$ holds iff $x$ is top-free and $x\cdot w\le y$ for every path $w$ (setting
+$x\cdot w=\Bot$ outside $\dom(x)$); for top-free $x,y$, every suffix of a constructor
+position of $x$ must be a constructor position of $y$. Hence $\varphi_1=x\le y$ fails at
+$x=y=f(f(\Bot,f(\Bot,\Bot)),\Bot)$ (position $01$ vs.\ suffix $1$, \cref{fig:shift}), while
+$\varphi_2=x\le y\land x\le f(x,b)\land b=\Bot$ succeeds via $z=x$ (mechanized).
+\end{example}
+
+\subparagraph*{Leaf cones.}
+Direct tree subtyping couples prefixes across branches; switching to \emph{leaf cones}
+decouples every constraint into path implications. Define the \emph{$\Top$-cone}
+$\Cone{+}{t}$ as the words with a $\Top$-labeled prefix in $t$, and the \emph{$\Bot$-cone}
+$\Cone{-}{t}$ as those with a $\Bot$-labeled prefix. Both are \emph{extension-closed}
+($w\in C\Rightarrow wi\in C$) and disjoint, and words outside $\Cone{+}{t}\cup\Cone{-}{t}$
+are the constructor positions of $t$ (\cref{fig:cones}).
+
+\begin{lemma}[Leaf representation; mechanized]\label{lem:cones}
+\leavevmode
+\begin{enumerate}[(1)]
+\item Disjoint extension-closed pairs $(C^+,C^-)$ correspond bijectively to trees.
+\item For all trees $t,t'$,
+  $t\le t'\iff\Cone{+}{t}\subseteq\Cone{+}{t'}\text{ and }\Cone{-}{t'}\subseteq\Cone{-}{t}$.
+\item $\Cone{+}{\Top}=\Cone{-}{\Bot}=\{0,1\}^*$ and $\Cone{-}{\Top}=\Cone{+}{\Bot}=\varnothing$.
+  For $t=f(t_0,t_1)$, neither cone contains $\eps$, and $iw\in\Cone{\pm}{t}$ iff
+  $w\in\Cone{\pm}{t_i}$.
+\end{enumerate}
+\end{lemma}
+
+The proof is in \cref{app:horn}. Going up in $\le$ enlarges $\Cone{+}{t}$ and shrinks
+$\Cone{-}{t}$; by contrast, enlarging \emph{both} cones is the information order (least
+element $\Omega$, with both cones empty).
+
+\input{figures/cones}

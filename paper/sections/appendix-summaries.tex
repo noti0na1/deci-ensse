@@ -1,282 +1,146 @@
-%% appendix-summaries.tex -- proofs for the sections on pushdown summaries
-%% (sec:sm), condition (U) (sec:un), and two-word holes with self events
-%% (sec:ex): summaries and the lowest point (by induction along a derivation),
-%% duality, the least closure, deadness from states, the deadness theorem, and
-%% the reduction of (II) to holes of the extracted instances. The proofs for the
-%% smaller unit reader of sec:un-smaller are in appendix-complexity.
+\section{Summaries and Lowest Points}
+\label{app:summaries}
 
-\section{Proofs for Summaries, Condition (U), and Extracted Instances}\label{app:sm}
+This appendix proves the automaton characterizations of \cref{sec:reading}. Throughout,
+$\chi$ denotes a flat system over $V$.
 
-\subsection{Summaries and the Lowest Point}\label{app:sm-summaries}
+\subsection{Upper and lower runs}
 
-Throughout, $\chi$ is a system over $V$, pure derivations are those of
-$\chi$, that is, of the copy and constructor literals of $\chi^\pm$
-(\cref{sec:sm-lowest}), and the automata are those of \cref{def:sm-automata}.
+Every pure move of $\chi$ acts only at the front of a word: a \emph{push}
+$(r,w)\to(r',\ell w)$ prepends a letter, a \emph{pop} $(r,\ell w)\to(r',w)$ removes one, and
+a copy keeps the word unchanged. Let $\RootD_\chi$ be the root-to-root reachability relation
+$\{(r,r'):(r,\eps)\mv_\chi(r',\eps)\}$. It is the least reflexive-transitive relation
+containing all copies and closed under matching push--pop excursions: if
+$(r_1,w)\to(r,\ell w)$ is a push, $(r,r')\in\RootD_\chi$, and $(r',\ell w)\to(r_2,w)$ is a
+pop for the same letter $\ell$, then $(r_1,r_2)\in\RootD_\chi$. Saturation computes
+$\RootD_\chi$ in polynomial time \cite{NSSE26}.
 
-We prove \cref{lem:sm-summaries,lem:sm-lowest-point} together: first the
-derivations given by the summaries, then the lowest point by induction along a
-derivation, and finally the converse directions of \cref{lem:sm-summaries} as
-the special cases of the lowest point with an empty word. Recall that every
-set $P^\chi_p(w)$ is upward closed and every set $Q^\chi_q(w)$ downward closed
-under $D_\chi$.
-
-\emph{Step 1: summaries give derivations.} We show the forward directions of
-\cref{lem:sm-summaries}(a)--(c), lifted to an arbitrary suffix $\sigma$. (a)
-Induct on the derivation of $D_\chi(a,b)$ by the rules of
-\cref{def:sm-automata}, constructing a pure derivation from $(a,\sigma)$ to
-$(b,\sigma)$ for every $\sigma$ at once. Reflexivity gives the empty
-derivation, a copy literal $a\le b$ of $\chi^\pm$ one copy, and transitivity a
-concatenation. For the decomposition rule, which concludes $D_\chi(a_i,b_i)$
-from $f(a_j)_j\le u$, $D_\chi(u,v)$, and $v\le f(b_j)_j$: push $i$ from
-$(a_i,\sigma)$ to $(u,i\sigma)$, follow the derivation from $(u,i\sigma)$ to
-$(v,i\sigma)$ given by the induction hypothesis, and pop $i$ to $(b_i,\sigma)$.
-(b) Induct on $\gamma$. For $\gamma=\eps$, $P^\chi_p(\eps)=\upc\chi p$, and (a)
-applies. If $b\in P^\chi_p(\gamma i)$, there are $r\in P^\chi_p(\gamma)$ and a
-literal $r\le f(b_j)_j$ of $\chi^\pm$ with $D_\chi(b_i,b)$; the induction
-hypothesis with $i\sigma$ in place of $\sigma$, a pop of $i$, and (a) compose to
-a derivation from $(p,\gamma i\sigma)$ to $(b,\sigma)$. (c) Symmetrically, if
-$a\in Q^\chi_q(\beta i)$, there are $r\in Q^\chi_q(\beta)$ and a literal
-$f(a_j)_j\le r$ with $D_\chi(a,a_i)$; (a), a push of $i$ from $(a_i,\sigma)$ to
-$(r,i\sigma)$, and the induction hypothesis compose.
-
-\emph{Step 2: three facts on the lower automata.} For signed variables $q,q'$,
-words $\beta$ and letters $i$:
-\begin{enumerate}[label=(L\arabic*),leftmargin=*]
-\item if $D_\chi(q',q)$, then $Q^\chi_{q'}(\beta)\subseteq Q^\chi_q(\beta)$;
-\item if $f(a_j)_j\le q$ is a literal of $\chi^\pm$ with $a_i=q'$, then
-  $Q^\chi_{q'}(\beta)\subseteq Q^\chi_q(i\beta)$;
-\item if $q'\le f(b_j)_j$ is a literal of $\chi^\pm$, then
-  $Q^\chi_{q'}(i\beta)\subseteq Q^\chi_{b_i}(\beta)$.
-\end{enumerate}
-All three follow by induction on $\beta$, since $\qstep j$ is monotone. For
-$\beta=\eps$: (L1) is transitivity of $D_\chi$; in (L2), an element $a$ of
-$\downc\chi{q'}$ lies in $\qstep i(\downc\chi q)$, witnessed by $q$ itself and
-the literal $f(a_j)_j\le q$, since $D_\chi(a,a_i)$; in (L3), an element $a$ of
-$\qstep i(\downc\chi{q'})$ comes with $r$, $D_\chi(r,q')$, a literal
-$f(a'_j)_j\le r$ and $D_\chi(a,a'_i)$, and the decomposition rule applied to
-$f(a'_j)_j\le r$, $D_\chi(r,q')$ and $q'\le f(b_j)_j$ gives
-$D_\chi(a'_i,b_i)$, hence $a\in\downc\chi{b_i}$.
-
-\begin{proof}[Proof of \cref{lem:sm-lowest-point}]
-If $\wsuf wi=\wsuf ve=\sigma$ and $r\in P^\chi_{p,i}(w)\cap Q^\chi_{q,e}(v)$,
-then Step~1 gives pure derivations
-$(p,w)=(p,\wpre wi\sigma)\to^*_\chi(r,\sigma)\to^*_\chi(q,\wpre ve\sigma)=(q,v)$.
-
-Conversely, consider a pure derivation from $(p,w)$. We show by induction on
-its length that every atom $(q',v')$ on it admits cuts $i\le\len w$ and
-$e\le\len{v'}$ with $\wsuf wi=\wsuf{v'}e$ and
-$P^\chi_{p,i}(w)\cap Q^\chi_{q',e}(v')\ne\varnothing$; for the last atom this
-is the claim. For the first atom take $i=e=0$: $p\in\upc\chi p\cap\downc\chi p$.
-Let the invariant hold at $(q',v')$ with cuts $i,e$ and a signed variable $r$
-in the intersection, and let the next move lead to $(q'',v'')$.
-\begin{itemize}[leftmargin=*]
-\item A copy $q'\le q''$: then $v''=v'$, and $r\in Q^\chi_{q'',e}(v'')$ by
-  (L1); keep $i$ and $e$.
-\item A push of $j$ by a literal $f(a_k)_k\le q''$ with $a_j=q'$: then
-  $v''=jv'$, and $r\in Q^\chi_{q''}(j\,\wpre{v'}e)=Q^\chi_{q'',e+1}(v'')$ by
-  (L2); keep $i$ and take $e+1$.
-\item A pop of $j$ by a literal $q'\le f(b_k)_k$: then $v'=jv''$ and
-  $q''=b_j$. If $e\ge1$, then $\wpre{v'}e=j\,\wpre{v''}{e-1}$, and
-  $r\in Q^\chi_{b_j,e-1}(v'')$ by (L3); keep $i$ and take $e-1$. If $e=0$,
-  then $r\in\downc\chi{q'}$, so $q'\in P^\chi_{p,i}(w)$ by upward closure, and
-  $\wsuf wi=v'=jv''$; hence $i<\len w$, $w[i]=j$, and
-  $b_j\in\pstep j(P^\chi_{p,i}(w))=P^\chi_{p,i+1}(w)$, witnessed by $q'$ and
-  the literal. Take $i+1$ and $e=0$, with the signed variable
-  $b_j\in\downc\chi{b_j}$.
-\end{itemize}
-In every case $\wsuf w{i}=\wsuf{v''}{e}$ for the new cuts.
-\end{proof}
-
-\begin{proof}[Proof of \cref{lem:sm-summaries}]
-The forward directions are Step~1 with $\sigma=\eps$. For the converse of (b),
-apply \cref{lem:sm-lowest-point} to a pure derivation from $(p,\gamma)$ to
-$(b,\eps)$: the only cut of $\eps$ is $0$, so $\wsuf\gamma i=\eps$ forces
-$i=\len\gamma$, and some $r\in P^\chi_p(\gamma)\cap\downc\chi b$ gives
-$b\in P^\chi_p(\gamma)$ by upward closure. The converse of (c) is symmetric,
-by downward closure, and that of (a) is the case $\gamma=\eps$ of (b), since
-$P^\chi_a(\eps)=\upc\chi a$.
-\end{proof}
-
-\begin{proof}[Proof of \cref{lem:sm-duality}]
-By \cref{lem:lf-duality}, reversing a pure derivation and flipping every
-signed variable gives a pure derivation, and the dual of an atom has the same
-word. (1) By \cref{lem:sm-summaries}(a), $D_\chi(a,b)$ iff
-$(a,\eps)\to^*_\chi(b,\eps)$, iff $(\bar b,\eps)\to^*_\chi(\bar a,\eps)$, iff
-$D_\chi(\bar b,\bar a)$. Hence $r\in\downc\chi{\bar q}$ iff $D_\chi(r,\bar q)$
-iff $D_\chi(q,\bar r)$ iff $r\in\overline{\upc\chi q}$. (2) By
-\cref{lem:sm-summaries}(c,b), $r\in Q^\chi_{\bar q}(w)$ iff
-$(r,\eps)\to^*_\chi(\bar q,w)$, iff $(q,w)\to^*_\chi(\bar r,\eps)$, iff
-$\bar r\in P^\chi_q(w)$. (3) By \cref{lem:sm-summaries}, $D_\chi(a,b)$ gives
-$(a,\eps)\to^*_\chi(b,\eps)$, $r\in P^\chi_p(w)$ gives
-$(p,w)\to^*_\chi(r,\eps)$, and $r\in Q^\chi_q(w)$ gives
-$(r,\eps)\to^*_\chi(q,w)$. The sign invariant of \cref{lem:lf-moves}(2),
-extended to pure derivations, gives the three claims, since
-$\parity(\eps)=0$.
-\end{proof}
-
-\subsection{Least Closures and Deadness}\label{app:sm-dead}
-
-\begin{proof}[Proof of \cref{lem:sm-mu}]
-By definition, $(q,v)\in\mu_\chi$ iff $(q,v)\in\Reach_\chi(p,\eps)$ for some
-fact $(p,\eps)$, iff, by \cref{lem:lf-ext-first},
-$(p,\alpha)\to^*_\chi(q,v)$ for some $\alpha$. By \cref{lem:sm-lowest-point},
-this holds iff there are cuts $i\le\len\alpha$ and $e\le\len v$ with
-$\wsuf\alpha i=\wsuf ve$ and
-$P^\chi_p(\wpre\alpha i)\cap Q^\chi_{q,e}(v)\ne\varnothing$. If so, then
-$Q^\chi_{q,e}(v)$ meets $P^\chi_p(\gamma)\subseteq\Fup\chi$ for
-$\gamma=\wpre\alpha i$. Conversely, if $r\in P^\chi_p(\gamma)\cap Q^\chi_{q,e}(v)$
-for a fact $(p,\eps)$, a word $\gamma$, and a cut $e$, take
-$\alpha=\gamma\,\wsuf ve$ and $i=\len\gamma$.
-
-For the bound, if $r\in P^\chi_e(\gamma)$, then the state $P^\chi_e(\gamma)$ of
-the upper automaton of $e$, which has $4^{\len V}$ states, is reached by a word
-that visits no state twice, of length less than $4^{\len V}$.
-\end{proof}
-
-\begin{proof}[Proof of \cref{lem:sm-dead-states}]
-We first show that
-\begin{equation}\label{eq:sm-union}
- P^\chi_p(wz)=\bigcup_{r\in P^\chi_p(w)}P^\chi_r(z)\qquad\text{for all words }w,z.
-\end{equation}
-For $z=\eps$ this holds because $P^\chi_p(w)$ is upward closed under $D_\chi$
-and $r\in\upc\chi r=P^\chi_r(\eps)$. The induction step from $z$ to $zi$ applies
-$\pstep i$, which distributes over unions.
-
-(1) By \cref{lem:sm-roots}(3) and \cref{eq:sm-union}, $\DeadU_\chi(p,w)$ iff
-some $r\in P^\chi_p(w)$ and some $z$ have
-$P^\chi_r(z)\cap\Ndown\chi\ne\varnothing$, that is, by \cref{lem:sm-roots}(3)
-for the atom $(r,\eps)$, iff some $r\in P^\chi_p(w)$ has
-$\DeadU_\chi(r,\eps)$.
-
-(2) This is \cref{lem:sm-mu} for the atom $(\bar p,w)$, together with
-$Q^\chi_{\bar p}=\overline{P^\chi_p}$ (\cref{lem:sm-duality}(2)).
-
-(3) Suppose $\DeadT_\chi(p,w)$. If $\DeadU_\chi(p,w)$, then (1) gives some
-$r\in P^\chi_p(w)$ with $\DeadU_\chi(r,\eps)$, hence $r\in\DeadT^\eps_\chi$.
-Otherwise $(\bar p,w\delta)\in\mu_\chi$ for some $\delta$, and by (2) applied to
-$w\delta$ there is a cut $e\le\len{w\delta}$ with
-$\overline{P^\chi_p(\wpre{(w\delta)}e)}\cap\Fup\chi\ne\varnothing$. If
-$e\le\len w$, then $(\bar p,w)\in\mu_\chi$ by (2). If $e>\len w$, write
-$\wpre{(w\delta)}e=wz$; by \cref{eq:sm-union}, some $r\in P^\chi_p(w)$ has
-$\overline{P^\chi_r(z)}\cap\Fup\chi\ne\varnothing$, and (2) for the atom
-$(\bar r,z)$ gives $(\bar r,z)\in\mu_\chi$, so $r\in\DeadT^\eps_\chi$.
-
-Conversely, $(\bar p,w)\in\mu_\chi$ gives $\DeadT_\chi(p,w)$ with $\delta=\eps$.
-Let $r\in P^\chi_p(w)\cap\DeadT^\eps_\chi$; then $(p,w)\to^*_\chi(r,\eps)$ by
-\cref{lem:sm-summaries}(b). If $\DeadU_\chi(r,\eps)$, then
-$\Reach_\chi(r,\eps)\subseteq\Reach_\chi(p,w)$ contains a forbidden root. If
-$(\bar r,\delta)\in\mu_\chi$, then duality reverses the derivation to
-$(\bar r,\eps)\to^*_\chi(\bar p,w)$, \cref{lem:lf-moves}(1) lifts it to
-$(\bar r,\delta)\to^*_\chi(\bar p,w\delta)$, and $(\bar p,w\delta)\in\mu_\chi$
-because $\mu_\chi$ is closed under the rules (\cref{lem:lf-closure}(1)).
-
-(4) The first part of $\DeadT_\chi$ is inherited by prefixes by
-\cref{lem:sm-roots}(4), and $(\bar p,wv\delta)=(\bar p,w(v\delta))$.
-
-(5) By \cref{lem:sm-roots}(3), $r\in\DeadU^\eps_\chi$ iff some word $z$ has
-$P^\chi_r(z)\cap\Ndown\chi\ne\varnothing$. This is the reachability of a set of
-states of the upper automaton of $r$, which has $4^{\len V}$ states, so words
-$z$ of length less than $4^{\len V}$ suffice. Similarly, by (2) and
-\cref{eq:sm-union}, the set $M$ of signed variables $r$ with
-$(\bar r,\delta)\in\mu_\chi$ for some $\delta$ consists of the $r$ with
-$P^\chi_r(z)\cap\overline{\Fup\chi}\ne\varnothing$ for some word $z$, and the
-same bound applies. Finally $\DeadT^\eps_\chi=\DeadU^\eps_\chi\cup M$, and
-$\Fup\chi$ is computable by \cref{lem:sm-mu}.
-\end{proof}
-
-\begin{proof}[Proof of \cref{thm:sm-dead}]
-By \cref{cor:lf-dead}, $(p,w)$ is dead iff (a) $\DeadU_\chi(p,w)$, or (b)
-$(\bar p,w\delta)\in\mu_\chi$ for some $\delta$, or (c) $(p,w)$ has a
-self-collision, that is, $(p,w\alpha)\to^*_\chi(\bar p,w\delta)$ for some
-words $\alpha$ and $\delta$. Causes (a) and (b) together are
-$\DeadT_\chi(p,w)$, and the causes may overlap. It remains to show that a
-self-collision implies $\DeadT_\chi(p,w)$ or a self event, and that a self
-event implies a self-collision.
-
-Assume a self-collision. By \cref{lem:sm-lowest-point,lem:sm-duality}(2), there are cuts
-$i\le\len{w\alpha}$ and $j\le\len{w\delta}$ with
-$\wsuf{(w\alpha)}i=\wsuf{(w\delta)}j$ and
+For a set $P\subseteq\SV$, define the \emph{upper step} recursively by
 \[
- P^\chi_p(\wpre{(w\alpha)}i)\cap\overline{P^\chi_p(\wpre{(w\delta)}j)}
- \ne\varnothing .
+  \Up_\chi(P,\eps)=P,\qquad
+  \Up_\chi(P,w\ell)=\{r':(r,\ell)\to(r'',\eps)\text{ is a pop},\;
+  r\in\Up_\chi(P,w),\;(r'',r')\in\RootD_\chi\},
 \]
-In particular both sets $P^\chi_p(\wpre{(w\alpha)}i)$ and
-$P^\chi_p(\wpre{(w\delta)}j)$ are nonempty. If $i>\len w$, then
-$\wpre{(w\alpha)}i$ is a proper extension of $w$ with a nonempty upper set, and
-the pop bound (\cref{lem:sm-roots}(2) with $k=\len w$) gives $\DeadU_\chi(p,w)$; the
-case $j>\len w$ is the same. Otherwise $i,j\le\len w$, and the equation reads
-$\wsuf wi\,\alpha=\wsuf wj\,\delta$, so $\wsuf wi$ and $\wsuf wj$ are prefixes
-of one word and hence comparable in the prefix order, and the displayed
-condition reads $P^\chi_{p,i}(w)\cap\overline{P^\chi_{p,j}(w)}\ne\varnothing$. By
-sign coherence (\cref{lem:sm-duality}(3)), the elements of $P^\chi_{p,i}(w)$
-have the sign $\sgn(p)\oplus\parity(\wpre wi)$ and those of
-$\overline{P^\chi_{p,i}(w)}$ the opposite sign, so $i\ne j$. If $i<j$, then
-$\wsuf wj$ is the shorter suffix, so $\wsuf wj\pre\wsuf wi$, and $(i,j)$ is a
-self event. If $j<i$, flipping both sets gives
-$P^\chi_{p,j}(w)\cap\overline{P^\chi_{p,i}(w)}\ne\varnothing$ and
-$\wsuf wi\pre\wsuf wj$, so $(j,i)$ is a self event.
+and the \emph{upper run} of $p\in\SV$ by $\Up_\chi(p,w)=\Up_\chi(\RootD_\chi(p),w)$, where
+$\RootD_\chi(p)=\{r:(p,r)\in\RootD_\chi\}$. The \emph{lower step} $\Dn_\chi(Q,w)$ and
+\emph{lower run} $\Dn_\chi(q,w)=\Dn_\chi(\RootD_\chi^{-1}(q),w)$ are defined dually by
+reading pushes backwards. Any pure derivation from $(p,t)$ to $(r,\eps)$ pops the letters of
+$t$ from left to right with root-to-root segments between consecutive pops, so induction on
+$\len t$ confirms $\Up_\chi(p,t)=\{r:(p,t)\mv_\chi(r,\eps)\}$ (and dually for $\Dn_\chi$).
+Because each one-letter transition is the image of a relation on $\SV$, both step functions
+are atomic and preserve $\varnothing$. Dualizing moves gives
+$\Dn_\chi(\flip p,w)=\flip{\Up_\chi(p,w)}$, and for covariant $\chi$ every element of
+$\Up_\chi(p,w)$ has the sign of $p$.
 
-Conversely, let $(i,j)$ be a self event of $(p,w)$. Then $\wsuf wi=\wsuf wj\,\delta$
-for some word $\delta$, and the guard says, by \cref{lem:sm-duality}(2), that
-$P^\chi_{p,i}(w)\cap Q^\chi_{\bar p}(\wpre wj)\ne\varnothing$. Since
-$\wpre{(w\delta)}j=\wpre wj$ and $\wsuf{(w\delta)}j=\wsuf wj\,\delta=\wsuf wi$,
-\cref{lem:sm-lowest-point} gives $(p,w)\to^*_\chi(\bar p,w\delta)$, a
-self-collision with $\alpha=\eps$.
+\begin{proof}[Proof of \cref{lem:lowest}]
+If cuts $i,j$ exist with $\sigma=\wsuf ui=\wsuf tj$ and
+$r\in\Up_\chi(p,\wpre tj)\cap\Dn_\chi(q,\wpre ui)$, lift $(p,\wpre tj)\mv_\chi(r,\eps)$ and
+$(r,\eps)\mv_\chi(q,\wpre ui)$ by $\sigma$ and compose them. Conversely, pick an intermediate
+atom $(r,\sigma)$ of minimum word length along a pure derivation from $(p,t)$ to $(q,u)$.
+Every move edits only the first letter of a word of length at least $\len\sigma$, so every
+word along the derivation ends with $\sigma$. Stripping $\sigma$ decomposes the derivation
+into $(p,\wpre tj)\mv_\chi(r,\eps)$ and $(r,\eps)\mv_\chi(q,\wpre ui)$ for
+$j=\len t-\len\sigma$ and $i=\len u-\len\sigma$.
 \end{proof}
 
-\subsection{Extracted Instances}\label{app:sm-extraction}
+\subsection{The pop bound and membership}
 
-\begin{proof}[Proof of \cref{thm:ex-reduction}]
-Write $\zeta_e$ for the state of $B=\Bsrc_p$ at the cut $e$ of $t$. By
-\cref{def:ex-instance,lem:un-source}, $A_s(u)=Q^\varphi_{q,s}(u)$,
-$A'_s(u)=Q^\psi_{q,s}(u)$, $B'_e(t)=P^\psi_{p,e}(t)$, and
-$\zeta_e=(P^\varphi_{p,e}(t),[(\bar p,\wpre te)\in\mu_\varphi],P^\psi_{p,e}(t))$.
-We translate the conditions of \cref{def:ex-ss2self}.
-\begin{itemize}[leftmargin=*]
-\item Condition (a) says that $Q^\varphi_{q,s}(u)\cap\Fup\varphi=\varnothing$
-  for every cut $s$, that is, $(q,u)\notin\mu_\varphi$ (\cref{lem:sm-mu}).
-\item By \cref{lem:un-source}(2), a cut that is rejected stays rejected at
-  every later cut, so condition (b) says that the last cut of $t$ is rejected:
-  neither $\DeadT_\varphi(p,t)$ nor $\DeadU_\psi(p,t)$ holds.
-\item Condition (d) says that some cuts $s\le\len u$ and $e\le\len t$ have
-  $\wsuf te=\wsuf us$ and $P^\psi_{p,e}(t)\cap Q^\psi_{q,s}(u)\ne\varnothing$;
-  by \cref{lem:sm-lowest-point} for $\psi$, this says $(p,t)\to^*_\psi(q,u)$.
-\item Assume (b). At the cut $J(t)$, $\mathrm{dt}$ fails, so
-  $\DeadU_\varphi(p,\wpre t{J(t)})$ fails, and the pop bound (\cref{lem:sm-roots}(2))
-  gives $P^\varphi_{p,e}(t)=\varnothing$ for every $e>J(t)$. A guard
-  $Q^\varphi_{q,s}(u)\cap P^\varphi_{p,e}(t)\ne\varnothing$ or a self guard
-  $P^\varphi_{p,i}(t)\cap\overline{P^\varphi_{p,j}(t)}\ne\varnothing$ therefore
-  forces $e\le J(t)$, respectively $j\le J(t)$. Hence, under (b), condition (c)
-  says that there are no cuts $e\le\len t$ and $s\le\len u$ with
-  $\wsuf te\pre\wsuf us$ and
-  $P^\varphi_{p,e}(t)\cap Q^\varphi_{q,s}(u)\ne\varnothing$, and condition (e)
-  says that $(p,t)$ has no self event in $\varphi$
-  (\cref{lem:un-source}(3)).
-\end{itemize}
+Every pop $(r,\ell w)\to(r',w)$ arises from a constructor literal whose root condition
+forbids $(r,\eps)$ ($y^+$ for $y\le f(x_0,x_1)$, and $y^-$ for $f(x_0,x_1)\le y$). Hence if
+$\Up_\chi(p,\wpre t{k+1})\ne\varnothing$, the transition on $t[k]$ must pop from some
+$r\in\Up_\chi(p,\wpre tk)$, showing $(p,\wpre tk)\mv_\chi(r,\eps)$ with $r\in\NegV_\chi$.
+Because $\varnothing$ is absorbing for $\Up_\chi$, a seed deriving no forbidden root has an
+empty upper run on every proper extension---the \emph{pop bound}.
 
-Let $(u,t)$ be a hole. By (b) and (e), $(p,t)$ is not dead by support and has no
-self event, so it is live by \cref{thm:sm-dead}, since $\varphi$ is
-satisfiable. By (d), $(p,t)\to^*_\psi(q,u)$. By (a) and (c), and by
-\cref{lem:sm-membership} for the live seed $(p,t)$ and the atom $(q,u)$,
-$(q,u)\notin\Cl_\varphi(p,t)$.
+\begin{proof}[Proof of \cref{lem:membership}]
+(1) By extensions first, $(q,u)\in\LC_\chi$ iff $(e,\gamma)\mv_\chi(q,u)$ for some fact
+$(e,\eps)$ and word $\gamma$. Applying \cref{lem:lowest} at a lowest point $(r,\wsuf ui)$
+splits this into $r\in\Dn_\chi(q,\wpre ui)$ and $(e,\gamma')\mv_\chi(r,\eps)$ for a prefix
+$\gamma'$ of $\gamma$, which means $(r,\eps)\in\LC_\chi$, i.e., $r\in\FctV_\chi$. Conversely,
+if $r\in\FctV_\chi\cap\Dn_\chi(q,\wpre ui)$, extension closure gives $(r,\wsuf ui)\in\LC_\chi$,
+hence $(q,u)\in\LC_\chi$.
 
-Conversely, let $(p,t)$ be live in $\varphi$, $(p,t)\to^*_\psi(q,u)$, and
-$(q,u)\notin\Cl_\varphi(p,t)$. By \cref{thm:sm-dead}, $\DeadT_\varphi(p,t)$
-fails and $(p,t)$ has no self event in $\varphi$; by \CondU\ and
-\cref{lem:un-dead}, $\DeadU_\psi(p,t)$ fails. So (b) and (e) hold. Condition
-(d) holds by the derivation. Since $(q,u)\notin\Cl_\varphi(p,t)$,
-\cref{lem:sm-membership} gives $(q,u)\notin\mu_\varphi$, which is (a), and the
-absence of the cuts described above, which is (c).
+(2) By extensions first, $(p,t)$ derives a forbidden root $(r,\eps)$ iff
+$(p,t\alpha)\mv_\chi(r,\eps)$ for some $\alpha$, i.e., $r\in\Up_\chi(p,t\alpha)$.
 
-(1) By \cref{lem:ch-pure}(2), \CondII\ fails iff some visible atom $(p,t)$
-that is live in $\varphi$ and some visible atom $(q,u)$ satisfy
-$(p,t)\to^*_\psi(q,u)$ and $(q,u)\notin\Cl_\varphi(p,t)$. By the equivalence
-just proved, this happens iff some $I_{pq}$ has a hole.
+(3) By extensions first and \cref{lem:lowest}, $(q,u)\in\Der_\chi(p,t)$ iff there exist a word
+$\alpha$ and cuts $j\le\len{t\alpha}$ and $i\le\len u$ with $\wsuf{(t\alpha)}j=\wsuf ui$ and
+$\Up_\chi(p,\wpre{(t\alpha)}j)\cap\Dn_\chi(q,\wpre ui)\ne\varnothing$. If $j>\len t$, the
+pop bound would make $(p,t)$ derive a forbidden root, contradicting liveness. Thus
+$j\le\len t$ and $\wsuf tj\,\alpha=\wsuf ui$, giving $\wsuf tj\pre\wsuf ui$. Conversely,
+$\wsuf tj\,\alpha=\wsuf ui$ and a nonempty intersection yield $(p,t\alpha)\mv_\chi(q,u)$, so
+$(q,u)\in\Der_\chi(p,t)$. Finally, $\Cl_\chi(p,t)=\LC_\chi\cup\Der_\chi(p,t)$.
+\end{proof}
 
-(2) Let $(u,t)$ be a hole of $I_{pq}$. Then $(p,t)$ is live, so
-$S=\Cl_\varphi(p,t)$ is a model of $\varphi$ (\cref{lem:lf-closure}(2)). If
-$S=T|_X$ for a model $T$ of $\psi$, then $T$ contains $(p,t)$ and is closed
-under the rules of $\psi$, so it contains $(q,u)$, which is visible; hence
-$(q,u)\in S$, a contradiction. By \cref{lem:lf-clauses}, the solution of
-$\varphi$ whose set of atoms is $S$ has no extension to a solution of $\psi$.
+\subparagraph*{Deadness as a regular state property.}
+Let $\chi$ be satisfiable. By \cref{cor:dead} and \cref{lem:membership}(2), $(p,t)$ is dead
+iff either $\Up_\chi(p,t\alpha)\cap\NegV_\chi\ne\varnothing$ for some $\alpha$, or
+$(\flip p,t\delta)\in\LC_\chi$ for some $\delta$. By \cref{lem:membership}(1) and duality,
+$(\flip p,t\delta)\in\LC_\chi$ holds iff
+$\flip{\Up_\chi(p,\wpre{(t\delta)}j)}\cap\FctV_\chi\ne\varnothing$ for some cut $j$ of
+$t\delta$. Cuts $j\le\len t$ are captured by the latched bit $\kappa$ of \cref{def:target},
+while cuts $j>\len t$ correspond to continuations $\alpha$ of $\Up_\chi$ from $\Up_\chi(p,t)$.
+Thus both $\varphi$-deadness and $\psi$-deadness are properties of $B_p(t)$. Because
+$(p,t\alpha)$ is an extension of $(p,t)$, both forms of deadness pass backwards from $t\alpha$
+to $t$, so rejection persists forwards along extensions.
+
+\subsection{Conditions \texorpdfstring{\CondI}{(I0)}, \texorpdfstring{\CondU}{(U)}, and \texorpdfstring{\CondII}{(II)}}
+
+\begin{proof}[Proof of \cref{prop:condI}]
+By \cref{lem:membership}(1), tracking $\Dn_\chi(q,w)$ together with one latched bit
+(recording whether any cut met $\FctV_\chi$) decides $(q,w)\in\LC_\chi$. Taking the product of
+the automata for $\psi$ ($2^{2s+1}$ states) and $\varphi$ ($2^{2v+1}$ states) detects failures
+of \CondI\ as reachability of states with the $\psi$-bit set and $\varphi$-bit clear; a
+shortest witnessing word visits no product state twice.
+\end{proof}
+
+\begin{proof}[Proof of \cref{prop:condU}]
+For satisfiable $\varphi$, $(p,t)$ is live in $\varphi$ iff $B_p(t)$ does not show
+$\varphi$-deadness, and derives a forbidden root of $\psi$ iff $B_p(t)$ shows
+$\psi$-deadness. Hence a failure of \CondU\ is a word reaching this state set in $B_p$, and a
+shortest one is strictly shorter than the $2^{2v+2s+1}$ states of $B_p$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:reduction}]
+Assume $\varphi$ is satisfiable, and for~(1) assume \CondU. By \cref{lem:membership}(1), the
+spine $u$ is safe iff $(q,u)\notin\LC_\varphi$. By persistence of rejection, $J(t)$ exists
+iff the endpoint $B_p(t)$ is rejected, i.e., $(p,t)$ is live in $\varphi$ and derives no
+forbidden root of $\psi$; under \CondU, this is simply liveness of $(p,t)$ in $\varphi$. By
+\cref{lem:lowest}, a head event exists iff $(p,t)\mv_\psi(q,u)$.
+
+Assuming $(p,t)$ is live, an admitted comparison $(i,j)$ corresponds to a cut pair satisfying
+\eqref{eq:cut-test}. Admission requires $\Up_\varphi(p,\wpre tj)\ne\varnothing$; since
+$(p,\wpre t{J(t)})$ is live in $\varphi$, the pop bound forces $j\le J(t)$. Therefore events
+are precisely the cut pairs of \cref{lem:membership}(3), so $(u,t)$ has no event iff
+$(q,u)\notin\Der_\varphi(p,t)$. Combining with safety gives $(q,u)\notin\Cl_\varphi(p,t)$.
+The remaining claims of~(1) follow from the pure form of \CondII\ and the fact that any model
+of $\psi$ extending $\Cl_\varphi(p,t)$ would contain $(p,t)$ and thus $(q,u)$. For~(2), if
+\CondU\ fails then entailment fails by \cref{thm:three}; otherwise apply \cref{thm:three}
+and~(1).
+\end{proof}
+
+\subparagraph*{Hand check of the running example (\cref{ex:hole}).}
+In $\varphi_1'=x\le y\land y\le g\land g\le f(g,g)$, \CondI\ holds (no facts in $\psi$), and
+\CondU\ holds because the only visible atoms deriving $\psi$'s forbidden root $(z^+,\eps)$
+are $(x^+,w)$, which are dead in $\varphi_1'$ since $x$ is top-free. Direct calculation in
+$I_{y^-x^-}$ gives: $\FctV_{\varphi_1'}=\varnothing$ (every spine is safe);
+$\Dn_{\varphi_1'}(x^-,\eps)=\{x^-,y^-,g^-\}$ and $\Dn_{\varphi_1'}(x^-,w)=\{g^-\}$ for
+$w\ne\eps$; $\Up_{\varphi_1'}(y^-,\eps)=\{y^-,x^-\}$ and $\Up_{\varphi_1'}(y^-,w)=\varnothing$
+for $w\ne\eps$. Every target cut is live in $\varphi_1'$ and derives no forbidden root in
+$\psi$, so $J(t)=0$ for all $t$, and the unique possible event is $(0,0)$ (admitted iff
+$t\pre u$). Meanwhile $\Up_\psi(y^-,\eps)=\{y^-,z^-,x^-\}$ meets every lower run of $x^-$ in
+$\psi$ while $\Up_\psi(y^-,\gamma)=\varnothing$ for $\gamma\ne\eps$, so the head events are
+the pairs $(i,0)$ with $\wsuf ui=t$. Concretely, $(y^-,1)\mv_\psi(x^-,01)$ because a
+$\Bot$-leaf along $1$ in $y$ forces one along $1$ in $z$, hence along $01$ in $z$ via
+$z\le f(z,z)$, and therefore along $01$ in $x$. The countermodel of \cref{fig:shift} places
+$\Bot$ at $1$ in $y$ but not along $01$ in $x$.
+
+\begin{proof}[Proof of \cref{prop:plain-query}]
+The consequent $\psi=\{x\le y\}$ has no facts and no forbidden roots, so \CondI\ and \CondU\
+hold. Its only moves are $(x^+,w)\to(y^+,w)$ and $(y^-,w)\to(x^-,w)$, so every nontrivial
+pure derivation between visible atoms is one of these copies and leaves the word unchanged.
+Hence a hole of $I_{pq}$ must have $u=t$ and $(p,q)\in\{(x^+,y^+),(y^-,x^-)\}$ (a trivial
+self-derivation lands inside $\Cl_\varphi(p,t)$). By \cref{thm:reduction}, $(t,t)$ is a hole
+iff some solution of $\varphi$ contains $(p,t)$ without $(q,t)$---precisely the definition of
+an unsafe word.
 \end{proof}

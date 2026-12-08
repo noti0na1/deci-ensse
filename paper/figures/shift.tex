@@ -1,0 +1,44 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    every node/.style={font=\small, inner sep=1.5pt},
+    level distance=8.5mm,
+    level 1/.style={sibling distance=21mm},
+    level 2/.style={sibling distance=10mm},
+    level 3/.style={sibling distance=8mm},
+    plab/.style={font=\scriptsize, text=black!60},
+    new/.style={draw, rounded corners=1.5pt, fill=black!10, inner sep=2pt}]
+  \begin{scope}
+    \node (x) {$f$}
+      child {node {$f$}
+        child {node {$\Bot$}}
+        child {node {$f$} child {node {$\Bot$}} child {node {$\Bot$}}}}
+      child {node {$\Bot$}};
+    \node[plab, left=1pt of x] {$\eps$};
+    \node[plab, left=1pt of x-1] {$0$};
+    \node[plab, right=1pt of x-1-2] {$01$};
+    \node[plab, right=1pt of x-2] {$1$};
+    \node[above=3mm of x] {$x$};
+  \end{scope}
+  \begin{scope}[xshift=55mm]
+    \node (s) {$f$}
+      child {node {$f$}
+        child {node {$\Bot$}}
+        child {node {$f$} child {node {$\Bot$}} child {node {$\Bot$}}}}
+      child {node[new] {$f$} child {node {$\Bot$}} child {node {$\Bot$}}};
+    \node[plab, left=1pt of s] {$\eps$};
+    \node[plab, left=1pt of s-1] {$0$};
+    \node[plab, right=1pt of s-1-2] {$01$};
+    \node[plab, right=3pt of s-2] {$1$};
+    \node[above=3mm of s] {$\hat x$};
+  \end{scope}
+\end{tikzpicture}
+\caption{The running example $\psi=x\le z\land z\le y\land z\le f(z,z)$. Left: the tree
+$x=f(f(\Bot,f(\Bot,\Bot)),\Bot)$, with constructor positions $\eps$, $0$, and $01$. Right: the
+join $\hat x$ of all subtrees of $x$, whose constructor positions are the suffixes
+$\eps,0,01,1$ of those of $x$; the shaded node at position $1$ comes from the suffix $1$ of
+$01$. For top-free $x$, a witness for $z$ exists iff $\hat x\le y$, and then $\hat x$ is the
+least witness. The solution $x=y$ of $\varphi_1=x\le y$ has no witness, since $y$ has no
+constructor at $1$.}
+\label{fig:shift}
+\end{figure}

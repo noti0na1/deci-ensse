@@ -1,86 +1,155 @@
 import Mathlib.Computability.DFA
-import Mathlib.Data.Finset.Image
-import DeciNSSE.RejectedTail.Forced
+import Mathlib.Data.Fintype.Card
+import DeciENSSE.Tuple.Automata.Basic
+import DeciENSSE.Tuple.Words.Basic
 
 /-! # Deterministic word automata over arbitrary alphabets
 
-`LDFA` stands for labeled deterministic finite automaton. Unlike Mathlib’s `DFA`, it
-has no accepting-state set: acceptance is supplied separately for each word instance.
-A complete deterministic automaton without accepting states reads finite words, and the
-prefixes of infinite words, over an arbitrary alphabet. Its states can be renamed along an
-equivalence, two automata run in parallel as a product, and a safe path can be shortened
-below the number of states without changing its endpoint. Over a finite alphabet the words
-of bounded length are enumerated executably; the empty alphabet needs no special case.
+An `LDFA` (labeled deterministic finite automaton) is a `Tuple.Automata.Semiautomaton`: a start
+state and a complete transition function over an arbitrary alphabet, without accepting states.
+Acceptance conditions are supplied separately by each word instance. Runs on finite words
+(`Semiautomaton.run`, `runFrom`) and safe paths (`Semiautomaton.PathSafe`) come from the tuple
+library. This module adds states at cuts, runs on infinite words, loop deletion along safe paths,
+state renaming along equivalences, and product automata.
 
 ## Main declarations
 
-- `Word`, `LDFA`: words and complete deterministic automata.
-- `LDFA.runFrom`, `LDFA.run`, `LDFA.atCut`, `LDFA.streamRun`: runs on words, at cuts, and
-  on infinite words.
-- `LDFA.streamRun_eq`: runs on finite prefixes from `DeciNSSE.RejectedTail.streamPrefix`.
-- `LDFA.rename`: renaming the states along an equivalence.
-- `LDFA.PathSafe`, `LDFA.short_safe_path`: paths that stay in a set of states, and short
-  safe paths with the same endpoint.
-- `LDFA.prod`: products of automata.
-- `wordsUpTo`, `mem_wordsUpTo`: the words of length at most `n`.
+- `LDFA`: complete deterministic automata without accepting states.
+- `streamPrefix_take`, `streamPrefix_prefix`: prefix lemmas for finite prefixes of infinite words.
+- `LDFA.runFrom`, `LDFA.atCut`, `LDFA.streamRun`, `LDFA.streamRun_eq`: runs from a state, at cuts,
+  and on infinite words.
+- `LDFA.atCut_delete`, `LDFA.run_delete`: invariance of runs and cuts under deleting a loop.
+- `LDFA.rename`, `LDFA.prod`: state renaming and parallel product of automata.
+- `LDFA.exists_short_safe_path`: loop deletion on safe paths.
 
-The declarations are in the namespace `DeciENSSE.Core.Words`.
+Words (`Word`), finite stream prefixes (`streamPrefix`), and bounded-length word enumerations
+(`wordsUpTo`) are re-exported from `DeciENSSE.Tuple.Automata` and `DeciENSSE.Tuple.Words`.
 -/
 
 namespace DeciENSSE.Core.Words
-open DeciNSSE.RejectedTail
 
-/-- Words over the alphabet `α`. -/
-abbrev Word (α : Type*) := List α
+export DeciENSSE.Tuple.Automata (Word wordsUpTo mem_wordsUpTo)
+export DeciENSSE.Tuple.Words (streamPrefix streamPrefix_succ length_streamPrefix streamPrefix_add)
 
-/-- A complete deterministic automaton, without accepting states. -/
-structure LDFA (α S : Type*) where
-  /-- The start state. -/
-  start : S
-  /-- The transition function. -/
-  step : S → α → S
+/-! ## Stream prefixes -/
+
+section StreamPrefix
 
 variable {α : Type*}
 
+/-- Taking a shorter prefix of a stream prefix yields the corresponding stream prefix. -/
+theorem streamPrefix_take (W : ℕ → α) {n k : ℕ} (hk : k ≤ n) :
+    (streamPrefix W n).take k = streamPrefix W k := by
+  rw [Tuple.Words.take_streamPrefix, Nat.min_eq_left hk]
+
+/-- Finite prefixes of an infinite word are ordered by length. -/
+theorem streamPrefix_prefix (W : ℕ → α) {k n : ℕ} (hk : k ≤ n) :
+    streamPrefix W k <+: streamPrefix W n := by
+  rw [← streamPrefix_take W hk]
+  exact List.take_prefix _ _
+
+end StreamPrefix
+
+/-! ## Complete deterministic automata -/
+
+/-- A complete deterministic automaton without accepting states. -/
+abbrev LDFA (α S : Type*) := Tuple.Automata.Semiautomaton α S
+
 namespace LDFA
-variable {S : Type*}
+
+variable {α S T : Type*}
 
 /-- The state reached from `q` after reading `w`. -/
-def runFrom (M : LDFA α S) (q : S) (w : Word α) : S := w.foldl M.step q
+abbrev runFrom (M : LDFA α S) (q : S) (w : Word α) : S := Tuple.runFrom M.step q w
 
-/-- The state reached from the start state after reading `w`. -/
-def run (M : LDFA α S) (w : Word α) : S := M.runFrom M.start w
-
-/-- The state at cut `s` of `w`, that is, after its first `s` letters. -/
+/-- The state at cut `s` of `w`, that is, after reading its first `s` letters. -/
 def atCut (M : LDFA α S) (w : Word α) (s : ℕ) : S := M.run (w.take s)
 
-/-- A state is reachable when some word leads to it from the start state. -/
+/-- A state is reachable when some finite word leads to it from the start state. -/
 def Reachable (M : LDFA α S) (q : S) : Prop := ∃ w, M.run w = q
 
-/-- Reading the empty word stays in place. -/
+/-- Reading the empty word leaves the state unchanged. -/
 @[simp] theorem runFrom_nil (M : LDFA α S) (q : S) : M.runFrom q [] = q := rfl
 
-/-- Runs compose along concatenation. -/
+/-- Runs compose along word concatenation. -/
 @[simp] theorem runFrom_append (M : LDFA α S) (q : S) (u v : Word α) :
-    M.runFrom q (u ++ v) = M.runFrom (M.runFrom q u) v := List.foldl_append
+    M.runFrom q (u ++ v) = M.runFrom (M.runFrom q u) v := Tuple.runFrom_append ..
 
-/-- The state after `n` letters of an infinite word. -/
+/-- Running from the start state agrees with `runFrom M.start`. -/
+theorem run_eq_runFrom (M : LDFA α S) (w : Word α) : M.run w = M.runFrom M.start w := rfl
+
+/-- Reading the empty word from the start state remains at the start state. -/
+@[simp] theorem run_nil (M : LDFA α S) : M.run [] = M.start := rfl
+
+/-- Running on a concatenation continues from the state reached after the first factor. -/
+theorem run_append (M : LDFA α S) (x z : Word α) :
+    M.run (x ++ z) = M.runFrom (M.run x) z := by
+  simp [run_eq_runFrom]
+
+/-- Appending one letter performs one final transition. -/
+theorem run_snoc (M : LDFA α S) (w : Word α) (c : α) :
+    M.run (w ++ [c]) = M.step (M.run w) c := Tuple.runFrom_snoc ..
+
+/-- Advancing one cut along a word performs one transition. -/
+theorem run_take_succ (M : LDFA α S) (q : S) (w : Word α) {i : ℕ} (hi : i < w.length) :
+    M.runFrom q (w.take (i + 1)) = M.step (M.runFrom q (w.take i)) w[i] := by
+  rw [List.take_succ_eq_append_getElem hi, runFrom_append]
+  rfl
+
+/-- A cut within the first factor is unaffected by appending a suffix. -/
+theorem atCut_append (M : LDFA α S) (u v : Word α) {s : ℕ} (h : s ≤ u.length) :
+    M.atCut (u ++ v) s = M.atCut u s := by
+  simp [atCut, List.take_append_of_le_length h]
+
+/-- A cut past an initial factor continues from the state reached after that factor. -/
+theorem atCut_append_right (M : LDFA α S) (x z : Word α) (k : ℕ) :
+    M.atCut (x ++ z) (x.length + k) = M.runFrom (M.run x) (z.take k) := by
+  simp [atCut, run_eq_runFrom, List.take_length_add_append]
+
+/-- Deleting a loop preserves the state at every cut following the loop. -/
+theorem atCut_delete (M : LDFA α S) {x w : Word α} (y : Word α)
+    (hM : M.runFrom (M.run x) w = M.run x) (k : ℕ) :
+    M.atCut (x ++ w ++ y) (x.length + w.length + k) = M.atCut (x ++ y) (x.length + k) := by
+  rw [show x.length + w.length + k = (x ++ w).length + k by simp,
+    atCut_append_right, atCut_append_right, run_append, hM]
+
+/-- Deleting a later factor leaves earlier cut states unchanged. -/
+theorem atCut_delete_left (M : LDFA α S) {x : Word α} (w y : Word α)
+    {s : ℕ} (hs : s ≤ x.length) :
+    M.atCut (x ++ w ++ y) s = M.atCut (x ++ y) s := by
+  rw [atCut_append M (x ++ w) y (by simp; omega),
+    atCut_append M x w hs, atCut_append M x y hs]
+
+/-- Deleting a loop preserves the final state of a run. -/
+theorem run_delete (M : LDFA α S) {x w : Word α} (y : Word α)
+    (hM : M.runFrom (M.run x) w = M.run x) :
+    M.run (x ++ w ++ y) = M.run (x ++ y) := by
+  rw [run_append, run_append, hM, ← run_append]
+
+/-- Equal cut states at the endpoints of a middle factor make that factor a loop. -/
+theorem runFrom_of_atCut (M : LDFA α S) {x w y u : Word α}
+    (hu : x ++ w ++ y = u) {i j : ℕ} (hi : x.length = i) (hj : x.length + w.length = j)
+    (h : M.atCut u i = M.atCut u j) : M.runFrom (M.run x) w = M.run x := by
+  subst hu hi hj
+  have h1 : M.atCut (x ++ w ++ y) x.length = M.run x := by
+    rw [atCut_delete_left M w y le_rfl, ← Nat.add_zero x.length, atCut_append_right]
+    simp
+  have h2 : M.atCut (x ++ w ++ y) (x.length + w.length) = M.runFrom (M.run x) w := by
+    rw [atCut_append M (x ++ w) y (by simp), atCut_append_right]
+    simp
+  rw [← h2, ← h, h1]
+
+/-- The state reached from `q` after `n` letters of an infinite word `ξ`. -/
 def streamRun (M : LDFA α S) (q : S) (ξ : ℕ → α) : ℕ → S
   | 0 => q
   | n + 1 => M.step (M.streamRun q ξ n) (ξ n)
 
-end LDFA
-
-/-- The run on an infinite word is the run on its finite prefixes. -/
-theorem LDFA.streamRun_eq {S : Type*} (M : LDFA α S) (q : S) (ξ : ℕ → α) (n : ℕ) :
+/-- Running on an infinite word for `n` steps agrees with running on its prefix of length `n`. -/
+theorem streamRun_eq (M : LDFA α S) (q : S) (ξ : ℕ → α) (n : ℕ) :
     M.streamRun q ξ n = M.runFrom q (streamPrefix ξ n) := by
   induction n with
   | zero => rfl
-  | succ n ih => simp [streamPrefix_succ, LDFA.streamRun, ih,
-      LDFA.runFrom, List.foldl_append]
-
-namespace LDFA
-variable {S T : Type*}
+  | succ n ih => simp [streamPrefix_succ, streamRun, ih, runFrom]
 
 /-- Rename the states of an automaton along an equivalence. -/
 def rename (M : LDFA α S) (e : S ≃ T) : LDFA α T where
@@ -98,64 +167,29 @@ def rename (M : LDFA α S) (e : S ≃ T) : LDFA α T where
 @[simp] theorem rename_run (M : LDFA α S) (e : S ≃ T) (w : Word α) :
     (M.rename e).run w = e (M.run w) := rename_runFrom M e M.start w
 
-/-- States at cuts of a renamed automaton are renamed states. -/
-@[simp] theorem rename_atCut (M : LDFA α S) (e : S ≃ T) (w : Word α) (s : ℕ) :
-    (M.rename e).atCut w s = e (M.atCut w s) := rename_run M e (w.take s)
+/-- The parallel product of two complete automata. -/
+def prod (M : LDFA α S) (N : LDFA α T) : LDFA α (S × T) where
+  start := (M.start, N.start)
+  step q c := (M.step q.1 c, N.step q.2 c)
 
-/-- Renaming preserves reachability. -/
-@[simp] theorem rename_reachable (M : LDFA α S) (e : S ≃ T) (q : S) :
-    (M.rename e).Reachable (e q) ↔ M.Reachable q := by simp [Reachable]
+/-- The product automaton runs both components in parallel from any pair of states. -/
+theorem prod_runFrom (M : LDFA α S) (N : LDFA α T) (p : S) (q : T) (w : Word α) :
+    (M.prod N).runFrom (p, q) w = (M.runFrom p w, N.runFrom q w) := by
+  induction w generalizing p q with
+  | nil => rfl
+  | cons c w ih => exact ih _ _
 
-/-- Runs of a renamed automaton on infinite words are renamed runs. -/
-@[simp] theorem rename_streamRun (M : LDFA α S) (e : S ≃ T)
-    (q : S) (ξ : ℕ → α) (n : ℕ) :
-    (M.rename e).streamRun (e q) ξ n = e (M.streamRun q ξ n) := by
-  simp only [streamRun_eq, rename_runFrom]
-end LDFA
+/-- The product automaton runs both components in parallel from their start states. -/
+@[simp] theorem prod_run (M : LDFA α S) (N : LDFA α T) (w : Word α) :
+    (M.prod N).run w = (M.run w, N.run w) := prod_runFrom M N M.start N.start w
 
-namespace LDFA
-variable {S : Type*}
-
-/-- Every state visited by a run, including both endpoints, satisfies `G`. -/
-def PathSafe (M : LDFA α S) (G : S → Prop) (q : S) : Word α → Prop
-  | [] => G q
-  | c :: w => G q ∧ M.PathSafe G (M.step q c) w
-
-/-- A path is safe iff the state at each of its cuts satisfies `G`. -/
-theorem pathSafe_iff (M : LDFA α S) (G : S → Prop) (q : S) (w : Word α) :
-    M.PathSafe G q w ↔ ∀ j ≤ w.length, G (M.runFrom q (w.take j)) := by
-  induction w generalizing q with
-  | nil => simp [PathSafe, runFrom]
-  | cons c w ih =>
-    rw [PathSafe, ih]
-    constructor
-    · rintro ⟨hq, hw⟩ j hj
-      cases j with
-      | zero => exact hq
-      | succ j => exact hw j (by simpa using hj)
-    · intro h
-      exact ⟨h 0 (by omega), fun j hj => h (j + 1) (by simp; omega)⟩
-
-/-- Safety of a concatenation splits at the junction. -/
-theorem pathSafe_append (M : LDFA α S) (G : S → Prop) (q : S) (u v : Word α) :
-    M.PathSafe G q (u ++ v) ↔
-      M.PathSafe G q u ∧ M.PathSafe G (M.runFrom q u) v := by
-  induction u generalizing q with
-  | nil =>
-    change M.PathSafe G q v ↔ G q ∧ M.PathSafe G q v
-    exact ⟨fun h => ⟨(pathSafe_iff M G q v).mp h 0 (by omega), h⟩, And.right⟩
-  | cons c u ih =>
-    change (G q ∧ M.PathSafe G (M.step q c) (u ++ v)) ↔
-      (G q ∧ M.PathSafe G (M.step q c) u) ∧ M.PathSafe G (M.runFrom (M.step q c) u) v
-    rw [ih, and_assoc]
-
-/-- Loop deletion: a safe path has a safe path to the same endpoint that is shorter than
-the number of states. -/
-theorem short_safe_path [Fintype S] (M : LDFA α S) (G : S → Prop) (q : S)
+/-- Loop deletion: every safe path can be shortened to fewer than `|S|` letters without changing
+its endpoint. -/
+theorem exists_short_safe_path [Fintype S] (M : LDFA α S) (G : S → Prop) (q : S)
     (w : Word α) (h : M.PathSafe G q w) :
     ∃ v, v.length < Fintype.card S ∧ M.PathSafe G q v ∧ M.runFrom q v = M.runFrom q w := by
   induction hw : w.length using Nat.strong_induction_on generalizing w with
-  | h n ih =>
+  | ind n ih =>
     by_cases hn : w.length < Fintype.card S
     · exact ⟨w, hn, h, rfl⟩
     · let A : DFA α S := ⟨M.step, q, Set.univ⟩
@@ -165,9 +199,9 @@ theorem short_safe_path [Fintype S] (M : LDFA α S) (G : S → Prop) (q : S)
       change M.runFrom r b = r at hloop
       change M.runFrom r c = M.runFrom q w at hc
       have hs := h
-      rw [he, pathSafe_append, pathSafe_append] at hs
+      rw [he, M.pathSafe_append, M.pathSafe_append] at hs
       have hs' : M.PathSafe G q (a ++ c) := by
-        apply (pathSafe_append M G q a c).mpr
+        apply (M.pathSafe_append G q a c).mpr
         refine ⟨hs.1.1, ?_⟩
         have heq : M.runFrom q (a ++ b) = M.runFrom q a := by
           rw [runFrom_append, ha, hloop]
@@ -180,38 +214,6 @@ theorem short_safe_path [Fintype S] (M : LDFA α S) (G : S → Prop) (q : S)
       obtain ⟨v, hv, hvs, hve⟩ := ih _ hlen (a ++ c) hs' rfl
       exact ⟨v, hv, hvs, hve.trans (by rw [runFrom_append, ha, hc])⟩
 
-/-- The product of two complete automata. -/
-def prod {T : Type*} (M : LDFA α S) (N : LDFA α T) : LDFA α (S × T) :=
-  ⟨(M.start, N.start), fun q c => (M.step q.1 c, N.step q.2 c)⟩
-
-/-- The product runs both automata in parallel. -/
-theorem prod_runFrom {T : Type*} (M : LDFA α S) (N : LDFA α T)
-    (p : S) (q : T) (w : Word α) :
-    (M.prod N).runFrom (p, q) w = (M.runFrom p w, N.runFrom q w) := by
-  induction w generalizing p q with
-  | nil => rfl
-  | cons c w ih => exact ih _ _
-
-/-- The product runs both automata in parallel from their start states. -/
-@[simp] theorem prod_run {T : Type*} (M : LDFA α S) (N : LDFA α T) (w : Word α) :
-    (M.prod N).run w = (M.run w, N.run w) := prod_runFrom M N M.start N.start w
-
 end LDFA
-
-/-- The words of length at most `n`, also for an empty alphabet. -/
-def wordsUpTo [Fintype α] [DecidableEq α] : ℕ → Finset (Word α)
-  | 0 => {[]}
-  | n + 1 => insert [] (Finset.univ.biUnion fun a : α =>
-      (wordsUpTo n).image (List.cons a))
-
-/-- `wordsUpTo n` consists exactly of the words of length at most `n`. -/
-@[simp] theorem mem_wordsUpTo [Fintype α] [DecidableEq α] (w : Word α) (n : ℕ) :
-    w ∈ wordsUpTo n ↔ w.length ≤ n := by
-  induction n generalizing w with
-  | zero => simp [wordsUpTo]
-  | succ n ih =>
-    cases w with
-    | nil => simp [wordsUpTo]
-    | cons c w => simp [wordsUpTo, ih]
 
 end DeciENSSE.Core.Words

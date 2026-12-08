@@ -1,138 +1,127 @@
-import Mathlib.Data.Set.Finite.Basic
 import Mathlib.Data.Fintype.Pi
-import Mathlib.Tactic.Ext
+import Mathlib.SetTheory.Descriptive.Tree
 
 /-! # Prefix-closed sets and covariant pushdown rules
 
-Two pieces of syntax that the variance proof uses below the leaf cones.
+Two foundational structures used throughout the core development:
 
-* A `PrefixSet` is a set of words over `Fin n` closed under taking prefixes, ordered by
-  inclusion. The observations of `Core.Full.AC` are prefix sets.
-* A covariant system is a list of rules `Lit`: variable inequalities `u ≤ v` and constructor
-  bounds `f(a) ≤ u` and `u ≤ f(a)`. A configuration `(v, w)` pairs a variable with a stack word,
-  and a rule acts on configurations as a pushdown move (`Move`): an inequality copies, a lower
-  bound pushes the child index, an upper bound pops it. `Mixed.signedSys` produces these systems
-  from the signed translation of a full system, and the automata of `Core/Automata` summarize
-  their move paths.
+* Prefix-closed sets of words over `Fin n` are modeled by Mathlib's `Descriptive.tree (Fin n)`.
+  The non-bottom cones of `Core.Full.AC` are such sets, and `PrefixSet.node` constructs the set
+  of a constructor node from those of its children.
+* A covariant pushdown system is a list of rules `Lit`: variable inequalities `u ≤ v` and
+  constructor bounds `f(a) ≤ u` and `u ≤ f(a)`. A configuration `(v, w)` pairs a variable with
+  a stack word, and each rule acts as a pushdown move (`Move`): an inequality copies the stack,
+  a lower bound pushes a child direction, and an upper bound pops it. `Core.Mixed.signedSys`
+  produces these systems from the signed translation of a full system, and `Core.Automata`
+  summarizes their move paths.
 
 ## Main declarations
 
-- `PrefixSet`, `PrefixSet.node`, `PrefixSet.residual`: prefix-closed sets of words.
-- `Lit`, `Lit.fleArgs?`, `Lit.lefArgs?`: covariant rules and their computable accessors.
-- `Config`, `Move`: configurations and pushdown moves.
+- `PrefixSet.node`: constructor node on prefix-closed sets of words.
+- `Lit`, `Lit.fLeArgs?`, `Lit.leFArgs?`: covariant pushdown rules and their computable accessors.
+- `Config`, `Move`: pushdown configurations and single-step moves.
 -/
 
 namespace DeciENSSE.Core
 
 variable {n : ℕ}
 
-/-! ## Prefix-closed sets of words -/
+/-! ## Prefix-closed sets of words
 
-/-- A set of words closed under taking prefixes. -/
-@[ext] structure PrefixSet (n : ℕ) where
-  /-- The words of the set. -/
-  carrier : Set (List (Fin n))
-  /-- Every prefix of a member is a member. -/
-  prefix_closed : ∀ u v, u ++ v ∈ carrier → u ∈ carrier
+Mathlib's `Descriptive.tree (Fin n)` is the complete lattice of prefix-closed sets of words,
+ordered by inclusion: `⊥` is the empty set, `⊤` is the set of all words, and
+`Descriptive.Tree.subAt t w` is the residual of `t` at `w`, consisting of all words `v` such that
+`w ++ v ∈ t`. -/
 
 namespace PrefixSet
 
-/-- The empty prefix set. -/
-def bot : PrefixSet n := ⟨∅, by simp⟩
-
-/-- The prefix set containing the empty word and `i :: w` for every `w` in the `i`-th set. -/
-def node (a : Fin n → PrefixSet n) : PrefixSet n where
-  carrier w := match w with
+/-- The prefix-closed set containing `[]` and `i :: w` for every `w ∈ a i`. -/
+def node (a : Fin n → Descriptive.tree (Fin n)) : Descriptive.tree (Fin n) where
+  val := {w | match w with
     | [] => True
-    | i :: v => v ∈ (a i).carrier
-  prefix_closed := by
-    intro u v h
-    cases u with
-    | nil => trivial
-    | cons i u => exact (a i).prefix_closed u v h
+    | i :: v => v ∈ a i}
+  property := by
+    rintro (_ | ⟨i, u⟩) b h
+    · trivial
+    · exact (a i).property h
 
-/-- Prefix sets are ordered by inclusion. -/
-instance : PartialOrder (PrefixSet n) where
-  le t u := t.carrier ⊆ u.carrier
-  le_refl _ := Set.Subset.refl _
-  le_trans _ _ _ := Set.Subset.trans
-  le_antisymm _ _ h₁ h₂ := PrefixSet.ext (Set.Subset.antisymm h₁ h₂)
+/-- The empty word belongs to every constructor `node`. -/
+@[simp] theorem nil_mem_node (a : Fin n → Descriptive.tree (Fin n)) : [] ∈ node a := trivial
 
-/-- The empty prefix set has no members. -/
-@[simp] theorem mem_bot (w : List (Fin n)) : w ∉ (bot : PrefixSet n).carrier := by simp [bot]
-/-- The empty word belongs to every `node`. -/
-@[simp] theorem nil_mem_node (a : Fin n → PrefixSet n) : [] ∈ (node a).carrier := trivial
-/-- A nonempty word of a `node` belongs to the selected set. -/
-@[simp] theorem cons_mem_node (a : Fin n → PrefixSet n) (i : Fin n)
-    (w : List (Fin n)) : i :: w ∈ (node a).carrier ↔ w ∈ (a i).carrier := Iff.rfl
-
-/-- `node` is monotone and reflects the order componentwise. -/
-@[simp] theorem node_le_node (a b : Fin n → PrefixSet n) :
-    node a ≤ node b ↔ ∀ i, a i ≤ b i := by
-  constructor
-  · intro h i w hw
-    exact h (show i :: w ∈ (node a).carrier from hw)
-  · intro h w hw
-    cases w with
-    | nil => trivial
-    | cons i w => exact h i hw
-
-/-- The empty prefix set is the least one. -/
-@[simp] theorem bot_le (t : PrefixSet n) : bot ≤ t := Set.empty_subset _
-
-/-- The residual at a word: the words `v` with `w ++ v` in the set. -/
-def residual (t : PrefixSet n) (w : List (Fin n)) : PrefixSet n where
-  carrier := {v | w ++ v ∈ t.carrier}
-  prefix_closed := by
-    intro u v h
-    exact t.prefix_closed (w ++ u) v (by simpa [List.append_assoc] using h)
-
-/-- The residual at a one-letter word. -/
-def subtree (t : PrefixSet n) (i : Fin n) : PrefixSet n := t.residual [i]
+/-- A nonempty word `i :: w` belongs to `node a` if and only if `w ∈ a i`. -/
+@[simp] theorem cons_mem_node (a : Fin n → Descriptive.tree (Fin n)) (i : Fin n)
+    (w : List (Fin n)) : i :: w ∈ node a ↔ w ∈ a i := Iff.rfl
 
 end PrefixSet
 
 /-! ## Covariant pushdown rules -/
 
-/-- The rules of a covariant system. -/
+/-- The rules of a covariant pushdown constraint system. -/
 inductive Lit (n : ℕ) (V : Type*) where
-  /-- A variable inequality `u ≤ v`. -/
+  /-- Variable inequality `u ≤ v`. -/
   | le (u v : V)
-  /-- A constructor lower bound `f(a) ≤ u`. -/
-  | fle (a : Fin n → V) (u : V)
-  /-- A constructor upper bound `u ≤ f(a)`. -/
-  | lef (u : V) (a : Fin n → V)
+  /-- Constructor lower bound `f(a) ≤ u`. -/
+  | fLe (a : Fin n → V) (u : V)
+  /-- Constructor upper bound `u ≤ f(a)`. -/
+  | leF (u : V) (a : Fin n → V)
   deriving DecidableEq
 
-/-- Constructor-lower-bound arguments, for list-based computable filters. -/
-def Lit.fleArgs? {V : Type*} : Lit n V → Option ((Fin n → V) × V)
-  | .fle a u => some (a, u)
+/-- Extract the arguments of a constructor lower bound, for computable list searches. -/
+def Lit.fLeArgs? {V : Type*} : Lit n V → Option ((Fin n → V) × V)
+  | .fLe a u => some (a, u)
   | _ => none
 
-/-- Constructor-upper-bound arguments, for list-based computable filters. -/
-def Lit.lefArgs? {V : Type*} : Lit n V → Option (V × (Fin n → V))
-  | .lef u a => some (u, a)
+/-- Extract the arguments of a constructor upper bound, for computable list searches. -/
+def Lit.leFArgs? {V : Type*} : Lit n V → Option (V × (Fin n → V))
+  | .leF u a => some (u, a)
   | _ => none
 
-/-- The lower-constructor accessor recognizes exactly lower-constructor rules. -/
-@[simp] theorem Lit.mem_fleArgs? {V : Type*} (l : Lit n V) (a : Fin n → V) (u : V) :
-    (a, u) ∈ l.fleArgs? ↔ l = .fle a u := by cases l <;> simp [Lit.fleArgs?]
+/-- `Lit.fLeArgs?` matches precisely constructor lower bounds. -/
+@[simp] theorem Lit.mem_fLeArgs? {V : Type*} (l : Lit n V) (a : Fin n → V) (u : V) :
+    (a, u) ∈ l.fLeArgs? ↔ l = .fLe a u := by
+  cases l <;> simp [Lit.fLeArgs?]
 
-/-- The upper-constructor accessor recognizes exactly upper-constructor rules. -/
-@[simp] theorem Lit.mem_lefArgs? {V : Type*} (l : Lit n V) (u : V) (a : Fin n → V) :
-    (u, a) ∈ l.lefArgs? ↔ l = .lef u a := by cases l <;> simp [Lit.lefArgs?]
+/-- `Lit.leFArgs?` matches precisely constructor upper bounds. -/
+@[simp] theorem Lit.mem_leFArgs? {V : Type*} (l : Lit n V) (u : V) (a : Fin n → V) :
+    (u, a) ∈ l.leFArgs? ↔ l = .leF u a := by
+  cases l <;> simp [Lit.leFArgs?]
 
-/-- A variable paired with a stack word. -/
+/-- Searching constructor lower bounds via `fLeArgs?` quantifies over `Lit.fLe` entries of `χ`. -/
+theorem exists_fLeArgs_iff {V : Type*} (χ : List (Lit n V))
+    (F : ((Fin n → V) × V) → Prop) :
+    (∃ l ∈ χ, ∃ p ∈ l.fLeArgs?, F p) ↔ ∃ a u, Lit.fLe a u ∈ χ ∧ F (a, u) := by
+  constructor
+  · rintro ⟨l, hl, ⟨a, u⟩, hp, h⟩
+    have he := (Lit.mem_fLeArgs? l a u).mp hp
+    subst l
+    exact ⟨a, u, hl, h⟩
+  · rintro ⟨a, u, hl, h⟩
+    exact ⟨.fLe a u, hl, (a, u), (Lit.mem_fLeArgs? _ _ _).mpr rfl, h⟩
+
+/-- Searching constructor upper bounds via `leFArgs?` quantifies over `Lit.leF` entries of `χ`. -/
+theorem exists_leFArgs_iff {V : Type*} (χ : List (Lit n V))
+    (F : (V × (Fin n → V)) → Prop) :
+    (∃ l ∈ χ, ∃ p ∈ l.leFArgs?, F p) ↔ ∃ u a, Lit.leF u a ∈ χ ∧ F (u, a) := by
+  constructor
+  · rintro ⟨l, hl, ⟨u, a⟩, hp, h⟩
+    have he := (Lit.mem_leFArgs? l u a).mp hp
+    subst l
+    exact ⟨u, a, hl, h⟩
+  · rintro ⟨u, a, hl, h⟩
+    exact ⟨.leF u a, hl, (u, a), (Lit.mem_leFArgs? _ _ _).mpr rfl, h⟩
+
+/-- A pushdown configuration pairing a variable with a stack word. -/
 abbrev Config (n : ℕ) (V : Type*) := V × List (Fin n)
 
-/-- Pushdown moves on configurations: an inequality copies the stack, a lower bound
+/-- Single-step pushdown moves on configurations: an inequality copies the stack, a lower bound
 `f(a) ≤ u` pushes `i` from `a i` to `u`, and an upper bound `u ≤ f(a)` pops `i` from `u` to
 `a i`. -/
 inductive Move {V : Type*} (χ : List (Lit n V)) : Config n V → Config n V → Prop
+  /-- Copy the stack along a variable inequality `u ≤ v`. -/
   | copy {u v w} : Lit.le u v ∈ χ → Move χ (u, w) (v, w)
-  | push {a u w} (i : Fin n) : Lit.fle a u ∈ χ →
-      Move χ (a i, w) (u, i :: w)
-  | pop {u a w} (i : Fin n) : Lit.lef u a ∈ χ →
-      Move χ (u, i :: w) (a i, w)
+  /-- Push direction `i` along a constructor lower bound `f(a) ≤ u`. -/
+  | push {a u w} (i : Fin n) : Lit.fLe a u ∈ χ → Move χ (a i, w) (u, i :: w)
+  /-- Pop direction `i` along a constructor upper bound `u ≤ f(a)`. -/
+  | pop {u a w} (i : Fin n) : Lit.leF u a ∈ χ → Move χ (u, i :: w) (a i, w)
 
 end DeciENSSE.Core

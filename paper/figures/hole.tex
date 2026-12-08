@@ -1,0 +1,43 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=10mm, y=11mm, font=\small,
+    box/.style={draw, minimum height=5mm, inner sep=0pt, anchor=west},
+    shaded/.style={box, fill=black!12},
+    dashedbox/.style={box, dashed},
+    cut/.style={densely dotted},
+    lab/.style={font=\scriptsize, inner sep=1pt}]
+  % spine u = beta sigma
+  \node[anchor=east] at (-0.15,2) {spine $u$};
+  \node[box, minimum width=40mm] at (0,2) {$\beta$};
+  \node[box, minimum width=60mm] at (4,2) {$\sigma$};
+  % target t = gamma sigma
+  \node[anchor=east] at (1.85,1) {target $t$};
+  \node[box, minimum width=20mm] at (2.0,1) {$\gamma$};
+  \node[box, minimum width=20mm] at (4,1) {};
+  \node[shaded, minimum width=40mm] at (6,1) {$\wsuf t{J(t)}$};
+  % head event (i,j)
+  \draw[cut] (4,2.35) -- (4,0.7);
+  \node[lab, above] at (4,2.25) {$i$};
+  \draw[<->, thick] (4,1.25) -- (4,1.75);
+  \node[lab, anchor=west] at (4.1,1.5) {head pair};
+  \node[lab, below] at (4,0.75) {$j$};
+  \draw[cut] (6,1.25) -- (6,0.7);
+  \node[lab, below] at (6,0.75) {$J(t)$};
+  % a comparison (i',j'): t[j':] laid along u from i'
+  \node[dashedbox, minimum width=74mm] at (0.5,0) {$\wsuf t{j'}$};
+  \draw[decorate, decoration={brace, amplitude=3pt, mirror}] (7.9,-0.32) -- (10,-0.32)
+    node[midway, below=3pt, lab] {overhang};
+  \draw[cut] (0.5,2.35) -- (0.5,-0.25);
+  \node[lab, above] at (0.5,2.25) {$i'$};
+  \draw[cut] (2.6,1.25) -- (2.6,0.7);
+  \node[lab, below] at (2.6,0.75) {$j'$};
+\end{tikzpicture}
+\caption{A two-word hole $(u,t)$. A head event $(i,j)$ aligns equal rests $\sigma$ of the
+spine and target and carries a head pair, the lowest point of a derivation of $\psi$ from
+$(p,t)$ to $(q,u)$; its target head $\gamma$ ends at or before the first rejected cut $J(t)$,
+so the rest $\wsuf t{J(t)}$ (shaded) is a suffix of $\sigma$. Every comparison $(i',j')$ with
+$j'\le J(t)$, laying $\wsuf t{j'}$ along $u$ from host cut $i'$ (dashed), must carry a
+non-admitted pair of states. The portion of $\wsuf u{i'}$ beyond $\wsuf t{j'}$ is the
+\emph{overhang} (\cref{sec:holes-nonmortal}).}
+\label{fig:hole}
+\end{figure}

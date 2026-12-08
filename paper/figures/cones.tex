@@ -1,0 +1,42 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    every node/.style={font=\small, inner sep=1.5pt},
+    level distance=8mm,
+    level 1/.style={sibling distance=16mm},
+    level 2/.style={sibling distance=9mm},
+    level 3/.style={sibling distance=6mm},
+    topc/.style={draw, fill=black!55, text=white, rounded corners=1pt},
+    botc/.style={draw, fill=black!12, rounded corners=1pt},
+    lab/.style={font=\scriptsize}]
+  \begin{scope}
+    \node (s) {$f$}
+      child {node[topc] {$\Top$}}
+      child {node {$f$}
+        child {node[botc] {$\Bot$}}
+        child {node[botc] {$\Bot$}}};
+    \node[above=2mm of s] {$t_1=f(\Top,f(\Bot,\Bot))$};
+    \node[lab, align=left, anchor=north] at (0,-30mm)
+      {$\Cone{+}{t_1}=0\{0,1\}^*$\\ $\Cone{-}{t_1}=10\{0,1\}^*\cup11\{0,1\}^*$};
+  \end{scope}
+  \draw[->, thick] (24mm,-10mm) -- node[above, lab] {$t_1\le t_2$} (35mm,-10mm);
+  \begin{scope}[xshift=58mm]
+    \node (t) {$f$}
+      child {node[topc] {$\Top$}}
+      child {node {$f$}
+        child {node[botc] {$\Bot$}}
+        child {node {$f$}
+          child {node[botc] {$\Bot$}}
+          child {node[topc] {$\Top$}}}};
+    \node[above=2mm of t] {$t_2=f(\Top,f(\Bot,f(\Bot,\Top)))$};
+    \node[lab, align=left, anchor=north] at (0,-30mm)
+      {$\Cone{+}{t_2}=0\{0,1\}^*\cup111\{0,1\}^*$\\
+       $\Cone{-}{t_2}=10\{0,1\}^*\cup110\{0,1\}^*$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Leaf cones. The dark leaves generate the $\Top$-cone and the light leaves the
+$\Bot$-cone; positions in neither cone are labeled $f$. Going up from $t_1$ to $t_2$ replaces
+the leaf $\Bot$ at $11$ by $f(\Bot,\Top)$, which removes $\{11\}\cup111\{0,1\}^*$ from the
+$\Bot$-cone and adds $111\{0,1\}^*$ to the $\Top$-cone, in accordance with \cref{lem:cones}.}
+\label{fig:cones}
+\end{figure}

@@ -1,0 +1,222 @@
+\section{Short Two-Word Holes}
+\label{sec:holes}
+
+We now bound the length of a shortest hole. Let $I$ be a two-word instance satisfying \FH,
+with automaton state counts $a,b,a',b'$. If some hole has a spine that can continue safely
+forever, Fine--Wilf breakers or a factor-deletion pump yield a hole polynomial in $a,b,a',b'$
+(\cref{sec:holes-nonmortal}); otherwise, dead-end extension, a \emph{marked descent}, and
+singleton action coding yield length at most $2^{E(v,h)}$ for extracted instances
+(\cref{sec:holes-mortal}). Complete proofs are in \cref{app:pump,app:descent}.
+
+\subsection{Pre-holes, periodicity, and the three cases}
+\label{sec:holes-nonmortal}
+
+The central obstruction to shortening a two-word hole $(u,t)$ is that cutting a loop from
+$u$ or $t$ changes the relative overhangs between cuts and can accidentally trigger an
+admitted comparison. Factoring $(u,t)$ at $J(t)$ separates this difficulty cleanly: past
+$J(t)$, appending a shared suffix $\theta$ to both words never creates new events---it can
+only \emph{break} existing ones. By \FH, every target head ends at or before $J(t)$, so
+$\theta=\wsuf t{J(t)}$ is a suffix of the common suffix $\sigma$ and hence of $u$. For any
+comparison $(i,j)$, define its \emph{overhang} $o$ by $\wsuf ui=\wsuf tj\,o$. Appending
+$\theta$ \emph{keeps} $(i,j)$ iff $\theta\pre o\theta$ and \emph{breaks} it otherwise:
+aligned comparisons ($o=\eps$) are always kept, while nonempty overhangs $o\ne\eps$ are kept
+iff $\theta$ stays trapped as a prefix of the periodic word $o^\omega$.
+
+\begin{lemma}[Continuation; mechanized]\label{lem:continuation}
+Let $t$ have a first rejected cut and let $\theta$ be any word. Then $J(t\theta)=J(t)$, all
+automaton states at cuts of $u$ and $t$ remain unchanged in $u\theta$ and $t\theta$, the
+events of $(u\theta,t\theta)$ are precisely the events of $(u,t)$ kept by $\theta$, every head
+event of $(u,t)$ remains one of $(u\theta,t\theta)$, and $u\theta$ is safe iff $u$ is safe
+and $\theta$ is safe from $A(u)$.
+\end{lemma}
+
+This motivates factoring every hole at $J(t)$.
+
+\begin{definition}[Pre-hole]\label{def:prehole}
+A \emph{pre-hole} is a pair $(u_0,t_0)$ with a safe spine, $J(t_0)=\len{t_0}$, a head event,
+and no aligned event. Its events are \emph{obligations}; a word $\theta$ \emph{completes}
+$(u_0,t_0)$ if $\theta$ is safe from $A(u_0)$ and breaks every obligation.
+\end{definition}
+
+\begin{lemma}[Decomposition; mechanized]\label{lem:decomposition}
+If $\theta$ completes a pre-hole $(u_0,t_0)$, then $(u_0\theta,t_0\theta)$ is a hole.
+Conversely, if $I$ satisfies \FH\ and $(u,t)$ is a hole, then $\theta=\wsuf t{J(t)}$ is a
+suffix of $u$, and writing $u=u_0\theta$ and $t=t_0\theta$ gives a pre-hole $(u_0,t_0)$
+completed by $\theta$.
+\end{lemma}
+
+Every obligation of $(u_0,t_0)$ has a nonempty overhang $o$ (length at most
+$\max(\len{u_0},\len{t_0})$) and challenges $\theta$ to depart from $o^\omega$. Whether a
+safe continuation can escape depends on $q=A(u_0)$ in the \emph{safe graph} of $A$ (states
+outside $\Bad$, with safe transitions). Call a safe state $q$: \emph{mortal} if no infinite
+word is safe from $q$; \emph{branching} if $q$ reaches a cyclic state with two distinct safe
+outgoing letters; and \emph{thin} otherwise.
+\begin{itemize}
+\item \emph{Branching states escape every period:} entering the cycle, looping past every
+  overhang length, and exiting on the other safe letter yields a \emph{breaker} that by the
+  Fine--Wilf theorem \cite{FineWilf65} is a prefix of no $o^\omega$ with
+  $1\le\len o\le\max(\len{u_0},\len{t_0})$.
+\item \emph{Thin states follow rays:} every infinite safe word from a thin state is one of
+  finitely many ultimately periodic \emph{rays} $\alpha\lambda^\omega$ with
+  $\len\alpha+\len\lambda\le a$ (as in \cite{Zhao26Sigma1}). An obligation \emph{survives}
+  $\xi$ (is kept by every finite prefix of $\xi$) iff $\xi=o^\omega$. A ray that is not
+  purely periodic breaks every obligation automatically; for a purely periodic ray $\xi$, we
+  cannot dodge $\xi$ by changing $\theta$, so we instead shrink the pre-hole itself without
+  creating any obligation surviving $\xi$.
+\item \emph{Mortal states cannot run to infinity:} here $\theta$ has length $<a$, but the
+  entire pair $(u,t)$ must be compressed jointly (\cref{sec:holes-mortal}).
+\end{itemize}
+
+\begin{theorem}[Factor-deletion pump; mechanized]\label{thm:pump}
+Let $\xi$ be purely periodic with least period $\varpi$, and let $(u,t)$ be a pre-hole with
+no obligation surviving $\xi$. Then some pre-hole $(u',t')$ with $A(u')=A(u)$ also has no
+obligation surviving $\xi$ and satisfies
+$\len{u'},\len{t'}<2aba'b'+aa'\varpi+b\varpi+aa'+bb'$.
+\end{theorem}
+
+The key insight of the pump is that relative to $\xi$, each word splits into a \emph{periodic
+end} (where $\wsuf wk\,\xi$ has period $\varpi$) and a \emph{prefix part} (where
+$\wsuf wk\,\xi$ is never self-similar). Two cuts are \emph{partners} if
+$\wsuf ui\,\xi=\wsuf tj\,\xi$: each prefix-part cut has at most one partner, and surviving
+comparisons are partnered pairs with $\len t-j\le\len u-i$. Four pigeonhole deletions---in
+the periodic spine end, synchronously at partnered cuts (carrying a head bit), and
+independently at unpartnered prefix cuts---preserve a head event while non-self-similarity
+lifts every surviving comparison back to the original pair (\cref{app:pump}).
+
+\begin{theorem}[Three cases; mechanized]\label{thm:three-cases}
+Let $I$ satisfy \FH. Then $I$ has a hole iff at least one of the following holds:
+\begin{enumerate}[(1)]
+\item some pre-hole $(u_0,t_0)$ has a branching spine state $A(u_0)$;
+\item some pre-hole $(u_0,t_0)$ has a thin spine state and an infinite safe word $\xi$ from
+  $A(u_0)$ that no obligation survives;
+\item $I$ has a \emph{mortal hole}: a hole $(u,t)$ with $A(u)$ mortal.
+\end{enumerate}
+In cases~(1) and~(2), $I$ admits a hole with $\len u+\len t\le\Lnm(a,b,a',b')$, where
+\[
+  \Lnm(a,b,a',b')=4\max\bigl(12aba'b',\ \Pcap\bigr)+6a,\qquad
+  \Pcap=2aba'b'+a^2a'+ab+aa'+bb'.
+\]
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+In~(1), a finite-graph search shortens $(u_0,t_0)$ below $12aba'b'$ keeping $A(u_0)$
+branching, and a Fine--Wilf breaker completes it. In~(2), $\xi$ is a ray: if not purely
+periodic, shorten as in~(1); otherwise apply \cref{thm:pump} ($\varpi\le a$). A prefix of
+$\xi$ shorter than $\max(\len{u_0},\len{t_0})+a$ completes the shortened pre-hole. Conversely,
+decompose any hole by \cref{lem:decomposition}: branching $A(u_0)$ gives~(1); thin $A(u_0)$
+with non-mortal $A(u)$ gives~(2) via $\theta$ followed by an infinite safe continuation;
+otherwise $A(u)$ is mortal, giving~(3) (\cref{app:pump}).
+\end{proof}
+
+For an extracted instance, every state count is at most $b=2^{2v+2s+1}$, so
+$\Lnm\le 64b^4$---singly exponential in $v$ and $s$.
+
+\subsection{Mortal holes and the marked descent}
+\label{sec:holes-mortal}
+
+When only mortal holes exist, we cannot excise loops from $u$ or $t$ separately because
+shortening one word can accidentally align suffixes and trigger an admitted comparison with
+the other. The trie descent of \cite{Zhao26Sigma1} compresses all coordinates together on a
+shared reverse trie, yielding a \emph{refinement} that preserves endpoint states, introduces
+no new visited states, and lifts every comparison back to the original tuple. Because an
+unmarked refinement preserves only \emph{negative} avoidance of events and may destroy the
+\emph{positive} head event, we combine three ingredients: dead-end extension (bounding depth
+linearly), a \emph{marked descent} (preserving the aligned head cuts), and singleton action
+coding (avoiding a doubly exponential blowup).
+
+\subparagraph*{Dead ends and linear depth.}
+If $A(u)$ is mortal, extend $(u,t)$ by a longest safe word $\theta$ from $A(u)$ (shorter than
+$a$). By \cref{lem:continuation}, $(u\theta,t\theta)$ is a mortal hole whose spine ends in a
+\emph{dead end}---a safe state where every outgoing letter enters $\Bad$ (mechanized).
+
+As in \cite{Zhao26Sigma1}, the \emph{depth} of $W=(w_0,w_1)$ is the maximum, over all test
+words $\zeta$, of the number of lengths $0<d\le\len\zeta$ with $\wpre\zeta d$ a suffix of
+$w_0$ or $w_1$. At a dead end, every proper suffix $\wpre\zeta k$ of $u$ is one letter away
+from $\Bad$, and every suffix of $t$ past the last nonempty cut of $\Up_\psi$ is one letter
+away from emptying $\Up_\psi$. Atomicity charges each nested suffix to a distinct signed
+variable (two nested suffixes sharing a variable would cause an earlier crash inside the
+word itself), bounding depth linearly (\cref{app:descent}).
+
+\begin{lemma}[Depth at a dead end; mechanized]\label{lem:depth}
+If $(u,t)$ is a hole of $I_{pq}$ whose spine ends in a dead end, then its depth is at most
+$2v+2s+1$.
+\end{lemma}
+
+\begin{proof}[Proof idea]
+Fix a test word $\zeta$. Any proper prefix $\wpre\zeta k$ that is a suffix of $u$ is followed
+by $\zeta[k]$ driving $A(u)$ into $\Bad$; by atomicity of $\Dn_\varphi$, some single
+$r\in X^\pm$ at the start of $\wpre\zeta k$ already triggers $\Bad$ on $\wpre\zeta{k+1}$, and
+two nested lengths sharing $r$ would place that trigger inside $u$, contradicting safety
+($\le 2v+1$ lengths, including $\len\zeta$). On $t$, let $L$ be the last cut with
+$\Up_\psi(p,\wpre tL)\ne\varnothing$ and write $t=\wpre tL\,\tau$: by a head event, $\tau$ is
+a suffix of $u$ (already counted), while each suffix $\wpre\zeta k$ of $t$ with
+$k\ge\len\tau$ charges to a signed variable $r\in(X\cup Z)^\pm$ whose upper run survives its
+prefix before $\tau$, giving at most $2s$ further lengths (\cref{app:descent}).
+\end{proof}
+
+\subparagraph*{The marked descent.}
+A \emph{table} pairs a complete deterministic transition function with start states for two
+coordinates; a \emph{word action} is the state map induced by a word.
+
+\begin{lemma}[Marked descent; mechanized]\label{lem:marked}
+Let a table have $N$ states and at most $K$ word actions, $W$ be a pair of depth at most $d$,
+and $i,j$ be cuts of $W$ with equal rests. Then $W$ has a refinement $U$ of total length at
+most
+\[
+  \Lmark(N,K,d)=2\bigl(4(K+N+1)\,16^{d}+4\bigr)^{(d+1)^2}
+\]
+together with cuts $i',j'$ of $U$ having equal rests and the same states as $i,j$.
+\end{lemma}
+
+At each recursive level, the descent of \cite{Zhao26Sigma1} parses both words into blocks at
+\emph{markers} (their final letters), recurses on the shallower block lists, and compresses
+surviving block contents (the \emph{dictionary}) on one shared reverse trie. Two marked cuts
+with equal rests lie inside blocks sharing the same remaining content, closing marker, and
+subsequent block list, at the same distance $n$ from the right end of their contents. Our
+\emph{marked dictionary} splits every content at distance $n$ from its right end, compresses
+all right pieces on one shared reverse trie, and compresses each right piece's left pieces on
+a dedicated trie (\cref{fig:trie}). Both marked cuts thus land at the start of the same
+compressed right piece with equal rests and original states. Splitting at most doubles trie
+edges, and with at most two markers per level the budget grows by at most $16$ per level,
+yielding $\Lmark$ (\cref{app:descent}).
+
+\input{figures/trie}
+
+\subparagraph*{Singleton action coding.}
+On a general $N$-state table, $K$ can reach $N^N$, making $\Lmark$ doubly exponential when
+$N=2^{O(s)}$. Because powerset transitions are atomic, however, a word's action is fixed by
+its images on the $O(s)$ singletons (plus one latched bit per singleton of $\varphi$ in $B$).
+
+\begin{lemma}[Word actions; mechanized]\label{lem:actions}
+Let $m=2v$ and $l=2s$. The joint table running $A$, $A'$, and $B$ of $I_{pq}$ on both
+coordinates has $2^{2m+2l+1}$ states and at most $2^{2m^2+2l^2+m}$ word actions.
+\end{lemma}
+
+\begin{proof}[Proof idea]
+By atomicity, each powerset automaton's action on subsets is fixed by its images of
+singletons ($m^2$ bits for $A$, $l^2$ for $A'$, $l^2$ for $\Up_\psi$ in $B$). In $B$, the
+latched bit $\kappa$ stays set once triggered, so its joint action with $\Up_\varphi$ is
+fixed by recording each of the $m$ singletons' image subset and whether it sets $\kappa$
+($m(m+1)$ bits; \cref{app:descent}).
+\end{proof}
+
+Refining a dead-end hole on this table with a head event's cuts marked yields a dead-end hole:
+endpoint rejection, spine safety, and the marked head pair are preserved, while every event
+lifts to an admitted comparison of the original pair (forced to lie at or before $J(t)$ by
+the pop bound; \cref{app:descent}). The dead-end extension length never enters the bound.
+
+\begin{theorem}[Short extracted holes; mechanized]\label{thm:short-extracted}
+Every extracted instance $I_{pq}$ that has a hole admits a hole $(u,t)$ with
+$\len u+\len t\le 2^{E(v,h)}$, where $E$ is \eqref{eq:exponent}.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+By \FH\ and \cref{thm:three-cases}, either case~(1) or~(2) holds ($\Lnm\le 2^{E(v,h)}$), or
+$I_{pq}$ has a mortal hole. Extending to a dead end gives depth $d\le m+l+1$
+(\cref{lem:depth}); \cref{lem:marked,lem:actions} with $M=2m+2l+1$ and
+$K=2^{2m^2+2l^2+m}$ then give
+\[
+  \Lmark(2^M,K,d)\le 2^{1+(2m^2+2l^2+m+M+4d+5)(d+1)^2}\le 2^{1+(2m^2+2l^2+7m+6l+10)(m+l+2)^2},
+\]
+which equals $2^{E(v,h)}$ (\cref{app:descent}).
+\end{proof}

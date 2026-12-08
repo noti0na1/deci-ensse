@@ -1,54 +1,69 @@
-import DeciENSSE.Core.Mixed.Finite
+import DeciENSSE.Core.Mixed.Classes.Finite
 import DeciENSSE.Core.Nullary
 
 /-! # Existential entailment for every arity
 
-The three deciders of the core, for the signature `{⊥, f, ⊤}` with any variance, over finite
-types `X` of visible and `Z` of hidden variables, over arbitrary, regular and finite trees.
-The deciders for `{⊥, f}` in `DeciENSSE.Main` call them after the top-freeness gadget.
+Core deciders for full-signature (`{⊥, f, ⊤}`) existential entailment at arbitrary arity and
+variance over finite variable types `X` and `Z`, across arbitrary, regular, and finite trees. The
+public deciders in `DeciENSSE.Main`, `DeciENSSE.Flattening`, and `DeciENSSE.Subsumption` call these
+endpoints directly (and via `DeciENSSE.TopFree` for the top-free signature `{⊥, f}`).
 
-This module is the arity dispatch. The general deciders of `Core.Mixed` are correct at every
-arity, including zero. At arity zero every tree is `⊥`, `f()` or `⊤`, and each decider below
-uses instead the direct label enumeration of `Core.Nullary`, a small finite search that the
-kernel evaluates (`decide +kernel`, as in `DeciENSSE.Examples.Public`); at positive arity it
-uses the general decider.
+This module performs arity dispatch: at arity `0` it uses the fast kernel-evaluable label
+enumeration of `DeciENSSE.Core.Nullary`; at positive arity it uses the general decision procedures
+of `DeciENSSE.Core.Mixed`.
 
 ## Main declarations
 
-- `decideExistsEntails`, `decideExistsEntailsReg`, `decideExistsEntailsFin`.
+- `decideExistsEntails`, `decideExistsEntailsReg`, `decideExistsEntailsFin`: deciders for
+  `ExistsEntailsT`, `ExistsEntailsTReg`, and `ExistsEntailsTFin`.
+- `decideExistsEntailsIn`: unified decider indexed by `TreeClass`.
 -/
 
 namespace DeciENSSE.Core.Main
+
 open Full
 
-variable {n : ℕ} {X Z : Type*}
-variable [Fintype X] [DecidableEq X] [Fintype Z] [DecidableEq Z]
+variable {n : ℕ} {X Z : Type*} [Fintype X] [DecidableEq X] [Fintype Z] [DecidableEq Z]
 
-/-- Full-signature entailment over arbitrary trees: enumeration at arity zero, the variance
-decider `Mixed.decideExistsEntails` otherwise. -/
+/-- Decide full-signature existential entailment over arbitrary trees: nullary enumeration at arity
+`0`, and `Mixed.decideExistsEntails` at positive arity. -/
 def decideExistsEntails (c : Fin n → Bool)
     (φ : List (LitT n X)) (ψ : List (LitT n (X ⊕ Z))) :
-    Decidable (ExistsEntailsT c φ ψ) := by
-  cases n with
-  | zero => exact Nullary.decideExistsEntails c φ ψ
-  | succ _ => exact Mixed.decideExistsEntails c φ ψ
+    Decidable (ExistsEntailsT c φ ψ) :=
+  match n with
+  | 0 => Nullary.decideExistsEntails c φ ψ
+  | _ + 1 => Mixed.decideExistsEntails c φ ψ
 
-/-- Full-signature entailment over regular trees: enumeration at arity zero,
-`Mixed.decideExistsEntailsReg` otherwise. -/
+/-- Decide full-signature existential entailment over regular trees: nullary enumeration at arity
+`0`, and `Mixed.decideExistsEntailsReg` at positive arity. -/
 def decideExistsEntailsReg (c : Fin n → Bool)
     (φ : List (LitT n X)) (ψ : List (LitT n (X ⊕ Z))) :
-    Decidable (ExistsEntailsTReg c φ ψ) := by
-  cases n with
-  | zero => exact Nullary.decideExistsEntailsReg c φ ψ
-  | succ _ => exact Mixed.decideExistsEntailsReg c φ ψ
+    Decidable (ExistsEntailsTReg c φ ψ) :=
+  match n with
+  | 0 => Nullary.decideExistsEntailsReg c φ ψ
+  | _ + 1 => Mixed.decideExistsEntailsReg c φ ψ
 
-/-- Full-signature entailment over finite trees: enumeration at arity zero,
-`Mixed.decideExistsEntailsFin` otherwise. -/
+/-- Decide full-signature existential entailment over finite trees: nullary enumeration at arity
+`0`, and `Mixed.decideExistsEntailsFin` at positive arity. -/
 def decideExistsEntailsFin (c : Fin n → Bool)
     (φ : List (LitT n X)) (ψ : List (LitT n (X ⊕ Z))) :
-    Decidable (ExistsEntailsTFin c φ ψ) := by
-  cases n with
-  | zero => exact Nullary.decideExistsEntailsFin c φ ψ
-  | succ _ => exact Mixed.decideExistsEntailsFin c φ ψ
+    Decidable (ExistsEntailsTFin c φ ψ) :=
+  match n with
+  | 0 => Nullary.decideExistsEntailsFin c φ ψ
+  | _ + 1 => Mixed.decideExistsEntailsFin c φ ψ
+
+/-- Decide full-signature existential entailment in tree class `D`, with both visible and hidden
+assignments valued in `D`. -/
+def decideExistsEntailsIn (D : TreeClass) (c : Fin n → Bool)
+    (φ : List (LitT n X)) (ψ : List (LitT n (X ⊕ Z))) :
+    Decidable (ExistsEntailsTIn D.Contains c φ ψ) :=
+  match D with
+  | .arbitrary => decideExistsEntails c φ ψ
+  | .regular => @decidable_of_iff _ _
+      (TreeClass.regular.existsEntailsTIn_iff_presentation c φ ψ).symm
+      (decideExistsEntailsReg c φ ψ)
+  | .finite => @decidable_of_iff _ _
+      (TreeClass.finite.existsEntailsTIn_iff_presentation c φ ψ).symm
+      (decideExistsEntailsFin c φ ψ)
 
 end DeciENSSE.Core.Main

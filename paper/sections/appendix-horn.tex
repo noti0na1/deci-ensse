@@ -1,0 +1,139 @@
+\section{The Horn Closure and Collisions}
+\label{app:horn}
+
+This appendix gives full proofs for the leaf-cone representation of \cref{sec:prelim} and the
+Horn characterization of \cref{sec:horn}. Every labeled result is mechanized for arbitrary
+arity and variance (\cref{app:lean}); for general variance, \cref{lem:cones}(3) takes the
+signed form of \cref{sec:general-variance} and \cref{cor:dead} acquires self-events as a
+third cause of deadness. Here we present the binary covariant arguments. The isolated-failure
+examples at the end are on paper.
+
+\subsection{Leaf cones}
+
+\begin{proof}[Proof of \cref{lem:cones}]
+(1) Let $C^+$ and $C^-$ be disjoint extension-closed sets of words. Define $D$ to be the set
+of words having no proper prefix in $C^+\cup C^-$, and label $w\in D$ by $\Top$ if $w\in C^+$,
+by $\Bot$ if $w\in C^-$, and by $f$ otherwise. Then $D$ is nonempty (since $\eps\in D$) and
+prefix-closed. If $w\in D$ carries label $f$, then no prefix of $w$ lies in $C^+\cup C^-$, so
+$w0,w1\in D$; if $w\in D$ is a leaf, every proper extension has prefix $w\in C^+\cup C^-$ and
+hence lies outside $D$. Thus $D$ with this labeling is a tree whose leaf cones are $C^+$ and
+$C^-$ by extension closure. Uniqueness holds because a tree's domain consists precisely of
+words with no proper prefix in either cone, and its labels are read directly from the cones.
+
+(3) The leaves $\Bot$ and $\Top$ lie at $\eps$. For $t=f(t_0,t_1)$, the root is labeled $f$,
+and any nonempty prefix of $iw$ has the form $iw'$ with $w'\pre w$, carrying the same label in
+$t$ as $w'$ carries in $t_i$.
+
+(2) Assume $t\le t'$ and let $w\in\Cone{+}{t}$, with prefix $w'$ labeled $\Top$ in $t$. Every
+proper prefix of $w'$ is labeled $f$ in $t$. Walking down $w'$ from the root, as long as a
+prefix belongs to $\dom(t')$, its label in $t'$ is at least its label in $t$. Hence either
+$w'\in\dom(t')$ with label $\Top$, or some proper prefix of $w'$ is a leaf of $t'$ above label
+$f$ of $t$---which must therefore be $\Top$. In either case $w\in\Cone{+}{t'}$. The inclusion
+$\Cone{-}{t'}\subseteq\Cone{-}{t}$ is symmetric.
+
+Conversely, let $R$ be the relation defined by the two cone inclusions. Suppose
+$t\mathrel Rt'$ with $t\ne\Bot$ and $t'\ne\Top$. Then
+$\eps\notin\Cone{-}{t}\supseteq\Cone{-}{t'}$ and $\eps\notin\Cone{+}{t'}\supseteq\Cone{+}{t}$,
+so neither tree is a leaf at the root. Both are therefore constructor trees, and by~(3) their
+children are related by $R$. Since $\le$ is the greatest relation closed under these root
+conditions, $R\subseteq{\le}$.
+\end{proof}
+
+\subsection{Rules and closures}
+
+\begin{proof}[Proof of \cref{lem:clauses}]
+Substitute \cref{lem:cones}(3) into \cref{lem:cones}(2). For $f(x_0,x_1)\le y$, the cones of
+$f(x_0,x_1)$ are $\bigcup_i i\,\Cone{\pm}{x_i}$ (omitting $\eps$). The inclusion of
+$\Top$-cones states that $w\in\Cone{+}{x_i}$ implies $iw\in\Cone{+}{y}$; the reverse inclusion
+of $\Bot$-cones states that $iw\in\Cone{-}{y}$ implies $w\in\Cone{-}{x_i}$ and
+$\eps\notin\Cone{-}{y}$. The literal $y\le f(x_0,x_1)$ is symmetric, $x\le y$ is
+\cref{lem:cones}(2), and $x=\Bot$ and $x=\Top$ correspond to root membership. Extension
+closure and disjointness of opposite atoms match \cref{lem:cones}(1).
+\end{proof}
+
+\begin{proof}[Proof of \cref{lem:closures}]
+(1) $\Hull_\chi(A)$ contains $A\cup\Facts_\chi$ and is closed under moves and extensions by
+definition, and any set with these properties must contain every atom derived from
+$A\cup\Facts_\chi$. Every model containing $A$ therefore contains $\Hull_\chi(A)$ and can be
+consistent only if $\Hull_\chi(A)$ is; conversely, whenever $\Hull_\chi(A)$ is consistent, it
+is a model.
+
+(2) Because every move and extension has a single premise, every atom of $\Hull_\chi(A)$
+derives from a single seed in $A\cup\Facts_\chi$. A forbidden root thus traces to one seed,
+and a pair of opposite atoms traces to at most two seeds.
+
+(3) If $S=T|_X$ for a model $T$ of $\chi$, then $\Hull_\chi(S)\subseteq T$ by~(1), so
+$\Hull_\chi(S)$ is consistent and $S\subseteq\Hull_\chi(S)|_X\subseteq T|_X=S$. Conversely,
+if $\Hull_\chi(S)$ is consistent with $\Hull_\chi(S)|_X=S$, then $\Hull_\chi(S)$ is the
+desired model.
+
+(4) Every move scheme applies uniformly to all words, so $(p,w)\mv_\chi(q,w')$ implies
+$(p,w\sigma)\mv_\chi(q,w'\sigma)$ for every suffix $\sigma$. We induct on a derivation from
+$(p,w)$: a final move directly extends the pure derivation from $(p,w\alpha)$, while a final
+extension $(q,w')\to(q,w'\ell)$ is absorbed by appending $\ell$ to every word in the pure
+derivation obtained so far, yielding $(p,w\alpha\ell)\mv_\chi(q,w'\ell)$.
+
+(5) In each row of the rule table, reversing one move scheme and flipping both signs produces
+the other (even when variables repeat). Reversing a pure derivation and dualizing each move
+gives the claim.
+\end{proof}
+
+\subsection{The three conditions}
+
+\begin{proof}[Proof of \cref{thm:three}]
+Assume $\varphi$ and $\psi$ are satisfiable.
+
+\emph{Necessity.} Suppose $\varphi\entails\exists Z.\,\psi$. By \cref{lem:closures}(1),
+$\LC_\varphi$ is a model of $\varphi$, so it is the visible part $T|_X$ of some model $T$ of
+$\psi$. Since $\LC_\psi\subseteq T$, we obtain $\LC_\psi|_X\subseteq\LC_\varphi$, which is
+\CondI. Now let $a$ be any visible atom live in $\varphi$. Its closure $\Cl_\varphi(a)$ is a
+model of $\varphi$, hence equals $T|_X$ for some model $T$ of $\psi$. Because $a\in T$, we
+have $\Der_\psi(a)\subseteq T$; consistency of $T$ yields \CondU\ (no forbidden root in
+$\Der_\psi(a)$), and restricting to $X$ yields $\Der_\psi(a)|_X\subseteq\Cl_\varphi(a)$,
+which is \CondII.
+
+\emph{Sufficiency.} Assume \CondI, \CondU, and \CondII, let $S$ be any model of $\varphi$
+(viewed as visible atoms over $X\cup Z$), and put $T=\Hull_\psi(S)$. Every $a\in S$ is live
+in $\varphi$ with $\Cl_\varphi(a)\subseteq S$. Any visible atom of $T$ lies either in
+$\LC_\psi|_X\subseteq\LC_\varphi\subseteq S$ (by \CondI) or in
+$\Der_\psi(a)|_X\subseteq\Cl_\varphi(a)\subseteq S$ for some $a\in S$ (by \CondII), so
+$T|_X=S$.
+
+Suppose for contradiction that $T$ is inconsistent, and pick seeds $a,b\in S\cup\Facts_\psi$
+as in \cref{lem:closures}(2). If $\Der_\psi(a)$ contains a forbidden root, then
+$a\notin\Facts_\psi$ (since $\LC_\psi$ is consistent), so $a\in S$, violating \CondU.
+Otherwise $\Der_\psi(a)$ and $\Der_\psi(b)$ contain opposite atoms. Both seeds cannot be
+facts (else $\LC_\psi$ would be inconsistent), so without loss of generality $b=(q,w)\in S$.
+Collision return (\cref{lem:collision}) gives $(\flip q,w\delta)\in\Der_\psi(a)$ for some
+$\delta$. Since this atom is visible, it lies in $\LC_\psi|_X\subseteq S$ by \CondI\ (if
+$a\in\Facts_\psi$) or in $\Cl_\varphi(a)\subseteq S$ by \CondII\ (if $a\in S$). Yet
+$(q,w\delta)\in S$ by extension closure, contradicting consistency of $S$. Hence $T$ is
+consistent, and \cref{lem:closures}(3) with \cref{lem:clauses} shows that $S$ extends to a
+solution of $\psi$.
+\end{proof}
+
+\begin{proof}[Proof of the pure forms]
+If $(p,t)$ is live in $\varphi$, then every extension $(p,t\alpha)$ is also live in $\varphi$
+with $\Cl_\varphi(p,t\alpha)\subseteq\Cl_\varphi(p,t)$ (since $(p,t\alpha)$ is derived from
+$(p,t)$). By extensions first (\cref{lem:closures}(4)), $b\in\Der_\psi(p,t)$ iff
+$(p,t\alpha)\mv_\psi b$ for some $\alpha$. Hence any failure of \CondII\ at $(p,t)$ with
+consequence $b$ is already a failure of the pure form at the live seed $(p,t\alpha)$, and
+conversely. The pure form of \CondU\ follows in the same way.
+\end{proof}
+
+\subparagraph*{Isolated failures.}
+Each condition can fail while the other two hold; below, $\varphi$ is empty over the listed
+visible variables (on paper):
+\begin{itemize}
+\item \CondI: $X=\{x\}$, $\psi=\{x=\Top\}$. The fact $(x^+,\eps)$ lies outside
+  $\LC_\varphi=\varnothing$; countermodel $x=\Bot$.
+\item \CondU: $X=\{x\}$, $Z=\{z_0,z_1\}$, $\psi=\{x\le f(z_0,z_1)\}$. The live atom
+  $(x^+,\eps)$ is a forbidden root of $\psi$; countermodel $x=\Top$.
+\item \CondII: $X=\{x,y\}$, $\psi=\{x\le y\}$. The move $(x^+,\eps)\to(y^+,\eps)$ derives a
+  visible atom outside $\Cl_\varphi(x^+,\eps)$; countermodel $x=\Top$, $y=\Bot$.
+\end{itemize}
+In each example the remaining two conditions hold vacuously because $\psi$ has no facts, no
+forbidden roots, or no derivations between distinct visible atoms. Satisfiability of $\psi$ is
+also indispensable in \cref{thm:three}: for $X=\{x\}$, $Z=\{z\}$, empty $\varphi$, and
+$\psi=\{z=\Bot,\,z=\Top\}$, all three conditions hold (as $\psi$ mentions only $z$), yet
+entailment fails because $\psi$ is unsatisfiable.

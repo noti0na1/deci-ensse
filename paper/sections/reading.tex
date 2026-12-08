@@ -1,0 +1,225 @@
+\section{Reading Failures}
+\label{sec:reading}
+
+The three conditions quantify over infinitely many words and derivations. Because pure moves
+act only at the front of a word like a pushdown stack, two deterministic powerset automata
+summarize popping and pushing \cite{NiehrenPriesnitz03,NSSE26,Zhao26Sigma1}, reducing \CondI\
+and \CondU\ to finite reachability and \CondII\ to a two-word hole problem. Throughout,
+$\chi$ is a system over $V$; full proofs are in \cref{app:summaries}.
+
+\subsection{Upper and lower runs}
+
+Define the \emph{upper run} $\Up_\chi(p,t)=\{r\in\SV:(p,t)\mv_\chi(r,\eps)\}$ and the
+\emph{lower run} $\Dn_\chi(q,u)=\{r\in\SV:(r,\eps)\mv_\chi(q,u)\}$. Pure derivations lift
+across suffixes ($(p,t)\mv_\chi(r,\eps)\Rightarrow(p,t\sigma)\mv_\chi(r,\sigma)$), and
+appending a letter updates both sets by one pop (or reversed push) composed with root-to-root
+reachability $(r,\eps)\mv_\chi(r',\eps)$, precomputed by saturation. Both runs are therefore
+computed letter by letter by deterministic automata on $2^{\SV}$ with \emph{atomic}
+transitions (unions map to unions of singleton images). Duality gives
+$\Dn_\chi(\flip p,w)=\flip{\Up_\chi(p,w)}$, and covariance keeps every element of
+$\Up_\chi(p,w)$ at the sign of $p$.
+
+Because pure moves cannot inspect letters below the shortest intermediate word $(r,\sigma)$,
+every pure derivation $(p,t)\mv_\chi(q,u)$ pops a prefix $\gamma$ of $t=\gamma\sigma$ down to
+$(r,\sigma)$ and pushes a prefix $\beta$ of $u=\beta\sigma$ back up.
+
+\begin{lemma}[Lowest point; mechanized]\label{lem:lowest}
+$(p,t)\mv_\chi(q,u)$ iff some cuts $i\le\len u$ and $j\le\len t$ satisfy $\wsuf ui=\wsuf tj$
+and $\Up_\chi(p,\wpre tj)\cap\Dn_\chi(q,\wpre ui)\ne\varnothing$.
+\end{lemma}
+
+Let $\NegV_\chi=\{r:(r,\eps)\text{ forbidden}\}$ and $\FctV_\chi=\{r:(r,\eps)\in\LC_\chi\}$.
+Every pop $(r,iw)\to(r',w)$ comes from a constructor literal that also forbids $(r,\eps)$
+(\cref{sec:horn}), yielding the \emph{pop bound}: $\Up_\chi(p,\wpre t{k+1})\ne\varnothing$
+implies $(p,\wpre tk)$ derives a forbidden root. Thus a live seed never pops past its own
+end, keeping seed-closure comparisons at cuts $j\le\len t$ inside the seed word.
+
+\begin{lemma}[Membership; mechanized]\label{lem:membership}
+For all $p,q\in\SV$ and words $t,u$:
+\begin{enumerate}[(1)]
+\item $(q,u)\in\LC_\chi$ iff $\Dn_\chi(q,\wpre ui)\cap\FctV_\chi\ne\varnothing$ for some cut
+  $i\le\len u$.
+\item $(p,t)$ derives a forbidden root iff $\Up_\chi(p,t\alpha)\cap\NegV_\chi\ne\varnothing$
+  for some word $\alpha$.
+\item If $(p,t)$ is live, $(q,u)\in\Cl_\chi(p,t)$ iff $(q,u)\in\LC_\chi$ or some cuts
+  $i\le\len u$ and $j\le\len t$ satisfy
+  \begin{equation}
+    \label{eq:cut-test}
+    \wsuf tj\pre\wsuf ui\quad\text{and}\quad
+    \Up_\chi(p,\wpre tj)\cap\Dn_\chi(q,\wpre ui)\ne\varnothing .
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+
+In \eqref{eq:cut-test}, $\wsuf tj\pre\wsuf ui$ reflects appending an extension $\alpha$ to
+$t$ before matching $\wsuf tj\,\alpha=\wsuf ui$, while the pop bound confines $j$ to
+$j\le\len t$. By \cref{cor:dead} and \cref{lem:membership}, covariant deadness in a
+satisfiable system is regular: $(p,t)$ is dead iff $\Up_\chi(p,t\alpha)\cap\NegV_\chi\ne\varnothing$
+for some $\alpha$, or $\flip{\Up_\chi(p,\wpre tj)}\cap\FctV_\chi\ne\varnothing$ at some
+$j\le\len t$, or $\flip{\Up_\chi(p,t\alpha)}\cap\FctV_\chi\ne\varnothing$ for some $\alpha$---read
+from $\Up_\chi(p,t)$ and one latched bit recording the second case.
+
+\subsection{Satisfiability, \texorpdfstring{\CondI}{(I0)}, and \texorpdfstring{\CondU}{(U)}}
+
+Satisfiability is consistency of $\LC_\chi$: absence of a \emph{label clash} over $\Trees$
+and $\TreesReg$, and also of a \emph{cycle clash} over $\TreesFin$. Both run in polynomial
+time \cite{KozenPalsbergSchwartzbach94,PalsbergWandOKeefe97,NSSE26} (mechanized via bounded
+automaton search).
+
+\begin{proposition}[\CondI\ by reachability; mechanized]\label{prop:condI}
+Condition \CondI\ fails iff some $q\in X^\pm$ and word $w$ with $\len w<2^{2v+2s+2}$ satisfy
+$(q,w)\in\LC_\psi$ and $(q,w)\notin\LC_\varphi$.
+\end{proposition}
+
+By \cref{lem:membership}(1), tracking $\Dn_\chi(q,w)$ plus one latched bit decides
+$(q,w)\in\LC_\chi$; the product automaton for $\psi$ and $\varphi$ has
+$2^{2s+1}\cdot 2^{2v+1}$ states, bounding a shortest witness. For \CondU\ (and targets in
+\CondII), one automaton tracks deadness in both systems simultaneously.
+
+\begin{definition}[Target automaton]\label{def:target}
+For $p\in X^\pm$, the \emph{target automaton} $B_p$ maps a word $t$ to
+\[
+  B_p(t)=\bigl(\Up_\varphi(p,t),\ \kappa,\ \Up_\psi(p,t)\bigr),
+\]
+where the latched bit $\kappa$ is set iff
+$\flip{\Up_\varphi(p,\wpre tj)}\cap\FctV_\varphi\ne\varnothing$ at some $j\le\len t$. A state
+\emph{shows $\varphi$-deadness} if $\kappa$ is set or some continuation of $\Up_\varphi$ from
+its first component meets $\NegV_\varphi$ or flips into $\FctV_\varphi$; it \emph{shows
+$\psi$-deadness} if some continuation of $\Up_\psi$ from its third component meets
+$\NegV_\psi$; and it is \emph{rejected} if it shows neither.
+\end{definition}
+
+Thus $B_p$ has $2^{2v+2s+1}$ states. For satisfiable $\varphi$, $B_p(t)$ characterizes
+$\varphi$-deadness and $\psi$-deadness of $(p,t)$ (\cref{lem:membership}, \cref{cor:dead}).
+Because deadness passes backwards from $t\alpha$ to $t$, rejection is \emph{persistent}: $t$
+has a rejected cut iff its endpoint is rejected. As in \cite{NSSE26,Zhao26Sigma1}, rejection
+is the countermodel-producing case (live in $\varphi$, no forbidden root in $\psi$). Since
+\CondU\ fails iff $B_p(t)$ shows $\psi$-deadness without $\varphi$-deadness, a shortest
+witness is shorter than the state count (with contravariance, self-collisions turn \CondU\
+into a one-word hole problem; \cref{sec:general-variance}):
+
+\begin{proposition}[\CondU\ by reachability; mechanized]\label{prop:condU}
+Let $\varphi$ be satisfiable. Condition \CondU\ fails iff some $p\in X^\pm$ and word $t$ with
+$\len t<2^{2v+2s+1}$ make $B_p(t)$ show $\psi$-deadness and not $\varphi$-deadness.
+\end{proposition}
+
+\subsection{Two-word instances}
+\label{sec:instances}
+
+A failure of \CondII\ consists of a live seed $(p,t)$, a pure derivation $(p,t)\mv_\psi(q,u)$
+(a lowest point aligning equal rests, \cref{lem:lowest}), and $(q,u)\notin\Cl_\varphi(p,t)$
+(avoiding $\LC_\varphi$ along $u$ and every cut comparison \eqref{eq:cut-test}). Abstracting
+these tests isolates the word combinatorics from subtyping.
+
+\begin{definition}[Two-word instance]\label{def:instance}
+A \emph{two-word instance} $I$ over a finite alphabet consists of complete deterministic
+automata $A,B,A',B'$ with finite state sets, sets $\Bad$ (of $A$) and $\Rej$ (of $B$), an
+\emph{admission} relation $\Adm$ on $A\times B$, and a \emph{head relation} $\Head$ on
+$A'\times B'$. Write $A_i(u)$ for $A$ after $\wpre ui$, and similarly for $B,A',B'$.
+\begin{itemize}
+\item The \emph{spine} $u$ is \emph{safe} if $A_i(u)\notin\Bad$ for all $i$.
+\item The \emph{first rejected cut} $J(t)$ of the \emph{target} $t$ is the least $j$ with
+  $B_j(t)\in\Rej$, if any.
+\item A \emph{comparison} $(i,j)$ satisfies $\wsuf tj\pre\wsuf ui$ (host $u$, target $t$); it
+  is \emph{aligned} if $\wsuf ui=\wsuf tj$.
+\item When $J(t)$ exists, an \emph{event} is a comparison with $j\le J(t)$ and
+  $(A_i(u),B_j(t))\in\Adm$. A \emph{head event} is an aligned comparison with
+  $(A'_i(u),B'_j(t))\in\Head$, carrying the \emph{head pair} $(A'_i(u),B'_j(t))$.
+\end{itemize}
+A \emph{hole} is a pair $(u,t)$ with a safe spine, a target with a first rejected cut, no
+event, and at least one head event.
+\end{definition}
+
+A head event $(i,j)$ writes $u=\beta\sigma$ and $t=\gamma\sigma$, with \emph{spine head}
+$\beta=\wpre ui$, \emph{target head} $\gamma=\wpre tj$, and common suffix $\sigma$
+(\cref{fig:hole}). Notice the asymmetry between the two words: the target $t$ carries the
+live seed $(p,t)$, whose upper run in $\varphi$ pops down from $p$ and vanishes past its
+first rejected cut $J(t)$, whereas the spine $u$ carries the derived atom $(q,u)$, whose
+lower run pushes up to $q$ and must stay safe across all of $u$. Because $u$ may extend
+arbitrarily farther than $t$, cut comparisons lay target rests $\wsuf tj$ along spine rests
+$\wsuf ui$ with an overhang. Unlike the purely negative holes of \cite{NSSE26,Zhao26Sigma1},
+two-word holes couple this negative comparison-avoidance with a \emph{positive} head
+event.\footnote{In \cite{NSSE26}, ``spine'' denotes a chain of fresh variables; here it
+denotes the word $u$ of the derived atom.} To factor a hole cleanly at $J(t)$, we need every
+target head $\gamma$ to end at or before $J(t)$, which holds automatically in extracted
+instances by the pop bound on $\psi$.
+
+\input{figures/hole}
+
+\begin{definition}[Forced target heads]\label{def:fh}
+An instance satisfies \FH\ if whenever $(r,r')\in\Head$ with $r$ reachable in $A'$ and
+$B'(\gamma)=r'$, no proper prefix of $\gamma$ is rejected ($B_k(\gamma)\notin\Rej$ for all
+$k<\len\gamma$).
+\end{definition}
+
+\begin{definition}[Extracted instance]\label{def:extracted}
+For $p,q\in X^\pm$, $I_{pq}$ takes $A$ to be $\Dn_\varphi(q,\cdot)$ with
+$\Bad=\{Q:Q\cap\FctV_\varphi\ne\varnothing\}$; $B=B_p$ (\cref{def:target}) with its rejected
+states; $\Adm=\{(Q,(P,\kappa,P')):Q\cap P\ne\varnothing\}$; and $A',B'$ to be
+$\Dn_\psi(q,\cdot)$ and $\Up_\psi(p,\cdot)$ with $\Head=\{(Q',P'):Q'\cap P'\ne\varnothing\}$.
+\end{definition}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Tracks & Role in a hole $(u,t)$\\
+\midrule
+$A$, $\Bad$ & $\Dn_\varphi(q,\wpre ui)$ on spine $u$ & safe: $(q,u)\notin\LC_\varphi$\\
+$B$, $\Rej$ & $B_p(\wpre tj)$ on target $t$ & rejected: $(p,\wpre tj)$ live in $\varphi$, no
+  forbidden root in $\psi$\\
+$\Adm$ & $\Dn_\varphi(q,\wpre ui)\cap\Up_\varphi(p,\wpre tj)$ & no event:
+  $(q,u)\notin\Der_\varphi(p,t)$\\
+$A'$, $B'$, $\Head$ & $\Dn_\psi(q,\wpre ui)\cap\Up_\psi(p,\wpre tj)$ & head event:
+  $(p,t)\mv_\psi(q,u)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The state counts are $a=2^{2v}$, $b=2^{2v+2s+1}$, and $a'=b'=2^{2s}$ (with $B'$ repeating the
+third component of $B$), and every $I_{pq}$ satisfies \FH\ unconditionally (mechanized).
+
+\begin{theorem}[Holes and condition \CondII; mechanized]\label{thm:reduction}
+Let $\varphi$ be satisfiable.
+\begin{enumerate}[(1)]
+\item If \CondU\ holds, then $(u,t)$ is a hole of $I_{pq}$ iff $(p,t)$ is live in $\varphi$,
+  $(p,t)\mv_\psi(q,u)$, and $(q,u)\notin\Cl_\varphi(p,t)$. Hence \CondII\ holds iff no
+  $I_{pq}$ has a hole, and every hole $(u,t)$ of $I_{pq}$ gives a non-extensible solution
+  $\Cl_\varphi(p,t)$ of $\varphi$.
+\item If $\psi$ is also satisfiable, $\varphi\entails\exists Z.\,\psi$ iff \CondI\ and
+  \CondU\ hold and no $I_{pq}$ has a hole.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+By \cref{lem:membership}(1,3) and \cref{lem:lowest}, safety means $(q,u)\notin\LC_\varphi$, a
+head event means $(p,t)\mv_\psi(q,u)$, and avoiding events means
+$(q,u)\notin\Der_\varphi(p,t)$ (restricting to $j\le J(t)$ loses nothing since the pop bound
+empties $\Up_\varphi$ past the first live cut $J(t)$). Persistence of rejection makes $J(t)$
+exist iff $(p,t)$ is live in $\varphi$ and derives no forbidden root of $\psi$, which under
+\CondU\ is just liveness in $\varphi$. Part~(2) combines~(1) with \cref{thm:three}.
+\end{proof}
+
+Part~(1) needs \CondU: for empty $\varphi$ and $\psi=\{x\le y,\,x\le f(a,b)\}$, \CondII\ fails
+at $(x^+,\eps)$, yet $(\eps,\eps)$ is not a hole of $I_{x^+y^+}$ because $(x^+,\eps)$ derives
+a forbidden root of $\psi$ (already caught by \CondU). By covariance, $I_{pq}$ has holes only
+when $p,q$ share a sign; general variance adds self-events on $t$ (\cref{sec:general-variance}).
+
+\begin{example}[The running example]\label{ex:hole}
+The antecedent $x\le y$ of \cref{ex:shift} already fails \CondU\ at $(x^+,\eps)$. Adding a
+visible guard yields $\varphi_1'=x\le y\land y\le g\land g\le f(g,g)$, where \CondI\ and
+\CondU\ hold. In $I_{y^-x^-}$, every spine is safe, $J(t)=0$, the only possible event is
+$(0,0)$, and head events are pairs $(i,0)$ with $\wsuf ui=t$ (\cref{app:summaries}). Holes
+are therefore pairs $(u,t)$ where $t$ is a suffix but not a prefix of $u$, such as $(01,1)$,
+witnessing $(y^-,1)\mv_\psi(x^-,01)$ outside $\Cl_{\varphi_1'}(y^-,1)$ (on paper).
+\end{example}
+
+For plain queries, every nontrivial derivation is a copy keeping the word, collapsing holes
+to the diagonal $u=t$ of \cite{NiehrenPriesnitz03,NSSE26} (the four-literal restriction on
+$\varphi$ matches the mechanized embedding of \cite{NSSE26} and is not needed by the proof):
+
+\begin{proposition}[Plain queries; mechanized]\label{prop:plain-query}
+Let $Z=\varnothing$, $\psi=\{x\le y\}$, and $\varphi$ be satisfiable without variable
+inequalities $x'\le y'$. Then \CondI\ and \CondU\ hold, and $(u,t)$ is a hole of some
+extracted instance iff $u=t$ and $t$ is unsafe (\cref{sec:plain}).
+\end{proposition}

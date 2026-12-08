@@ -1,32 +1,26 @@
-%% abstract -- body only; input inside the abstract environment of main.tex.
-Existential subtype entailment asks whether every solution of a finite system
-$\varphi$ of subtype constraints extends to a solution of a second system
-$\psi$ over additional hidden variables, that is, whether
-$\varphi\models\exists\bar z\,\psi$. Subsumption between constrained type
-schemes and the correctness of constraint simplification are instances of this
-question. For non-structural subtyping the problem has been open since 1996,
-and it has been suggested that it might be undecidable. We prove that it is
-decidable for one constructor $f$ of every arity and every variance, with
-bottom and top, over finite, regular, and arbitrary trees, and also with bottom
-only when $f$ is covariant. In particular, subsumption of constrained types
-over arrows, bottom and top is decidable, with no restriction on the polarity
-of the variables. When both systems are satisfiable in the tree class
-considered and the entailment fails, a counterexample word of length triply
-exponential in the number of variables after flattening certifies the failure,
-uniformly in the arity.
+Existential subtype entailment $\varphi\entails\exists\bar z.\,\psi$ asks whether every
+solution of a conjunction $\varphi$ of subtype constraints extends, via some choice of trees
+for the hidden variables $\bar z$, to a solution of $\psi$. Semantic subsumption of
+constrained types and correctness of constraint simplification are instances of this problem,
+whose decidability for non-structural subtyping has been open since 1996. We prove it
+decidable for a binary covariant constructor with $\Bot$ and $\Top$ over arbitrary, regular,
+and finite trees. Whenever both systems are satisfiable in the tree class and entailment
+fails, a \emph{counterexample word} of length at most $2^{E(v,h)}+1$ certifies the failure
+and determines a countermodel, where $E$ is a quartic polynomial in the numbers $v$ of
+visible and $h$ of hidden variables. Paired with polynomial-time satisfiability and local
+witness checks, this places non-entailment in \NExp, making existential entailment
+\coNExp-complete (with hardness inherited from plain entailment).
 
-We represent each tree by two cones of words, those that meet a leaf of either
-sign, which turns every system into a Horn system with unary rules, and we
-characterize the entailment by three conditions on single seeds. Two of them
-become hole problems for finite readers: one for a single word, and one for two
-words that share a suffix, in which a word may also obstruct itself through a
-comparison with its own suffixes. For two words, outside one hard case, finite
-automata and a pumping argument give singly exponential holes. In the hard
-case, the mortal holes, we write the two words as one word around a separator, bound its
-hierarchical depth, and extend the bounded-depth compression from the decision
-procedure for plain entailment so that it preserves a comparison anchored at the
-separator. The decidability proof is mechanized in Lean~4. In a separate part
-that is not mechanized, we show that a search over compression summaries
-decides the problem in 2-EXPSPACE, and in PSPACE for a unary constructor, that
-shortest counterexamples can be exponentially long, and that for a covariant
-constructor the problem is PSPACE-hard for every fixed arity at least two.
+Representing trees by two \emph{leaf cones} converts constraints into unary Horn rules whose
+least closures decompose entailment into three single-seed conditions. Two become
+finite-automaton reachability checks; under the second, the third fails iff one of finitely
+many \emph{two-word instances} has a \emph{hole}: a safe spine and a target avoiding every
+admitted comparison up to the target's first rejected cut, while carrying an aligned
+\emph{head pair}. Unlike the purely negative holes of plain and disjunctive entailment, this
+positive head match need not survive ordinary reverse-trie compression. We shorten non-mortal
+holes by Fine--Wilf breakers or a factor-deletion pump, and mortal holes by dead-end
+extension, a \emph{marked descent} preserving the head cuts on a shared reverse trie, and
+signed-variable action coding. The decision procedures, counterexample bounds, and class
+transfers are mechanized in Lean~4 for arbitrary arity and variance (bound
+$2^{2^{11}(s+1)^4}$ in total variables $s$), the top-free covariant signature $\BF$, type
+expressions, and constrained-type subsumption; complexity is proved on paper.

@@ -1,234 +1,206 @@
 import DeciENSSE.Core.Basic
-import DeciNSSE.Semantics.Normalization
-import DeciNSSE.Semantics.Safety
-import DeciNSSE.Semantics.Sym
-import DeciNSSE.Semantics.Tree
+import DeciENSSE.Trees.Safety
 
-/-! # Two observations of a covariant tree
+/-! # Path cones of a covariant tree
 
-The top leaf cone A (`aobs`) contains paths with a top-labeled prefix. The
-nonbottom observation C (`cobs`) contains paths with no bottom-labeled prefix;
-it includes paths below top leaves, not just constructor positions. A tree is
-determined by C and the complement of A. Every pair of prefix-closed sets
-covering all words realizes a tree.
+A covariant tree `t` is described by two sets of paths: its *top cone* (`topCone`), consisting of
+all paths with a `⊤`-labeled prefix, and its *non-bottom cone* (`nonBotCone`), consisting of all
+paths with no `⊥`-labeled prefix (note that `nonBotCone` includes paths below `⊤` leaves, not
+only constructor positions).
+
+Both `nonBotCone t` and the complement of `topCone t` are prefix-closed sets whose union covers
+all words. Conversely, every covering pair of prefix-closed sets is realized by a unique tree
+(`Pair`, `realize`, `realize_observations`). The covariant order is equivalent to inclusion of
+non-bottom cones together with reverse inclusion of the non-bottom cones of the duals
+(`order_iff`).
 
 ## Main declarations
 
-- `aobs`
-- `cobs`
-- `Pair`
-- `realize`
-- `order_iff`
-- `realize_observations`
-- `realize_ofTree`
+- `topCone`, `nonBotCone`: the top and non-bottom path cones of a tree.
+- `nonBotCone_node`, `nonBotCone_dual`, `topCone_dual`, `order_iff`: behavior under constructors,
+  duality, and the covariant order.
+- `Pair`, `realize`, `realize_observations`: realizing a covering pair of prefix-closed sets as
+  a tree.
 -/
 
 namespace DeciENSSE.Core.Full.AC
-open DeciNSSE
 
 variable {n : ℕ}
 
-/-- The top leaf cone A: a top label occurs on a prefix of the path. -/
-def aobs (t : DeciNSSE.Tree n) (w : List (Fin n)) : Prop :=
+/-- The top cone of `t`: paths having a prefix labeled `⊤`. -/
+def topCone (t : Tree n) (w : List (Fin n)) : Prop :=
   Safety.HasLabel t w Sym.top
 
-/-- The nonbottom observation C: paths with no bottom-labeled prefix. -/
-def cobs (t : DeciNSSE.Tree n) : PrefixSet n where
-  carrier := {w | ¬ Safety.HasLabel t w Sym.bot}
-  prefix_closed := by
-    rintro u v h ⟨p, ⟨s, hs⟩, hp⟩
-    apply h
-    exact ⟨p, ⟨s ++ v, by simpa only [List.append_assoc] using congrArg (fun q => q ++ v) hs⟩, hp⟩
+/-- The non-bottom cone of `t`: prefix-closed set of paths having no prefix labeled `⊥`. -/
+def nonBotCone (t : Tree n) : Descriptive.tree (Fin n) where
+  val := {w | ¬ Safety.HasLabel t w Sym.bot}
+  property := by
+    rintro u a h ⟨p, hpu, hp⟩
+    exact h ⟨p, hpu.trans (List.prefix_append u [a]), hp⟩
 
-/-- Constructor-observation membership means no prefix is labeled bottom. -/
-@[simp] theorem cobs_mem (t : DeciNSSE.Tree n) (w : List (Fin n)) :
-    w ∈ (cobs t).carrier ↔ ¬ Safety.HasLabel t w Sym.bot := Iff.rfl
+/-- A path lies in `nonBotCone t` if and only if none of its prefixes is labeled `⊥`. -/
+@[simp] theorem nonBotCone_mem (t : Tree n) (w : List (Fin n)) :
+    w ∈ nonBotCone t ↔ ¬ Safety.HasLabel t w Sym.bot := Iff.rfl
 
-/-- Bottom has no positive top observation. -/
-@[simp] theorem aobs_bot (w : List (Fin n)) : ¬ aobs DeciNSSE.Tree.bot w := by simp [aobs]
-/-- Top satisfies every positive top observation. -/
-@[simp] theorem aobs_top (w : List (Fin n)) : aobs DeciNSSE.Tree.top w := by simp [aobs]
-/-- The constructor observation of bottom is empty. -/
-@[simp] theorem cobs_bot : cobs (DeciNSSE.Tree.bot : DeciNSSE.Tree n) = PrefixSet.bot := by
+/-- The top cone of `⊥` is empty. -/
+@[simp] theorem topCone_bot (w : List (Fin n)) : ¬ topCone Tree.bot w := by
+  simp [topCone]
+
+/-- The top cone of `⊤` contains every path. -/
+@[simp] theorem topCone_top (w : List (Fin n)) : topCone Tree.top w := by
+  simp [topCone]
+
+/-- The non-bottom cone of `⊥` is empty. -/
+@[simp] theorem nonBotCone_bot : nonBotCone (Tree.bot : Tree n) = ⊥ := by
   ext w
   simp
 
-/-- The prefix-closed set of all paths. -/
-def full : PrefixSet n := ⟨Set.univ, by simp⟩
-/-- Every path belongs to the full prefix-closed set. -/
-@[simp] theorem mem_full (w : List (Fin n)) : w ∈ full.carrier := trivial
-/-- The constructor observation of top contains every path. -/
-@[simp] theorem cobs_top : cobs (DeciNSSE.Tree.top : DeciNSSE.Tree n) = full := by ext w; simp
+/-- The non-bottom cone of `⊤` contains every path. -/
+@[simp] theorem nonBotCone_top : nonBotCone (Tree.top : Tree n) = ⊤ := by
+  ext w
+  simp
 
-/-- Constructor observation commutes with every constructor child. -/
-@[simp] theorem cobs_node (a : Fin n → DeciNSSE.Tree n) :
-    cobs (DeciNSSE.Tree.node a) = PrefixSet.node (cobs ∘ a) := by
+/-- The non-bottom cone of a constructor node combines those of its children. -/
+@[simp] theorem nonBotCone_node (a : Fin n → Tree n) :
+    nonBotCone (Tree.node a) = PrefixSet.node (nonBotCone ∘ a) := by
   ext w
   cases w with
   | nil => simp [Safety.HasLabel]
-  | cons i w =>
-      simp [Safety.hasLabel_node_cons _ _ _ Sym.bot (by decide)]
+  | cons i w => simp [Safety.hasLabel_node_cons _ _ _ Sym.bot (by decide)]
 
-/-- Every positive top observation belongs to the constructor observation. -/
-theorem aobs_subset_cobs (t : DeciNSSE.Tree n) (w : List (Fin n)) :
-    aobs t w → w ∈ (cobs t).carrier := by
+/-- The top cone is contained in the non-bottom cone. -/
+theorem topCone_subset_nonBotCone (t : Tree n) (w : List (Fin n)) :
+    topCone t w → w ∈ nonBotCone t := by
   intro ha hc
   have ht := (Safety.trace_eq_top_iff _ _).mpr ha
   have hb := (Safety.trace_eq_bot_iff _ _).mpr hc
-  exact DeciNSSE.Tree.bot_ne_top (hb.symm.trans ht)
+  exact Tree.bot_ne_top (hb.symm.trans ht)
 
-/-- A bottom prefix of the dual is a top prefix of the original tree. -/
-theorem hasLabel_dual (t : DeciNSSE.Tree n) (w : List (Fin n)) :
-    Safety.HasLabel (DeciNSSE.Tree.dual t) w Sym.bot ↔ Safety.HasLabel t w Sym.top := by
-  simp only [Safety.HasLabel, DeciNSSE.dual_fn, Option.map_eq_some_iff]
-  constructor
-  · rintro ⟨v, hv, s, hs, he⟩
-    cases s <;> simp_all [Sym.flip]
-    exact ⟨v, hv, hs⟩
-  · rintro ⟨v, hv, hs⟩
-    exact ⟨v, hv, Sym.top, hs, rfl⟩
+/-- The non-bottom cone of the dual is the complement of the top cone. -/
+@[simp] theorem nonBotCone_dual (t : Tree n) (w : List (Fin n)) :
+    w ∈ nonBotCone (Tree.dual t) ↔ ¬ topCone t w :=
+  (hasLabel_dual t w Sym.bot).not
 
-/-- The constructor observation of the dual is the complement of the top observation. -/
-@[simp] theorem cobs_dual (t : DeciNSSE.Tree n) (w : List (Fin n)) :
-    w ∈ (cobs (DeciNSSE.Tree.dual t)).carrier ↔ ¬ aobs t w := hasLabel_dual t _ |>.not
+/-- The top cone of the dual is the complement of the non-bottom cone. -/
+@[simp] theorem topCone_dual (t : Tree n) (w : List (Fin n)) :
+    topCone (Tree.dual t) w ↔ w ∉ nonBotCone t := by
+  simp only [topCone, nonBotCone_mem, hasLabel_dual, Sym.flip, not_not]
 
-/-- Covariant tree order is inclusion of both observations, reversing the dual one. -/
-theorem order_iff (t u : DeciNSSE.Tree n) :
-    t ≤ u ↔ cobs t ≤ cobs u ∧ cobs (DeciNSSE.Tree.dual u) ≤ cobs (DeciNSSE.Tree.dual t) := by
-  classical
-  rw [DeciNSSE.cov_le_iff_safe]
+/-- The covariant order is inclusion of non-bottom cones together with reverse inclusion of
+the non-bottom cones of the duals. -/
+theorem order_iff (t u : Tree n) :
+    t ≤ u ↔ nonBotCone t ≤ nonBotCone u ∧
+      nonBotCone (Tree.dual u) ≤ nonBotCone (Tree.dual t) := by
+  rw [cov_le_iff_safe]
   constructor
   · intro h
-    constructor
-    · intro w ht hu; exact ht ((h _).2 hu)
-    · intro w hu
-      simp only [cobs_dual] at hu ⊢
-      exact fun ht => hu ((h _).1 ht)
+    refine ⟨fun w ht hu => ht ((h w).2 hu), fun w hu => ?_⟩
+    exact (nonBotCone_dual t w).mpr fun ht => (nonBotCone_dual u w).mp hu ((h w).1 ht)
   · rintro ⟨hc, ha⟩ w
-    constructor
-    · intro ht
-      by_contra hu
-      exact ((cobs_dual t w).mp (ha ((cobs_dual u w).mpr hu))) ht
-    · intro hu
-      by_contra ht
+    refine ⟨fun ht => ?_, fun hu => ?_⟩
+    · by_contra hu
+      exact (nonBotCone_dual t w).mp (ha ((nonBotCone_dual u w).mpr hu)) ht
+    · by_contra ht
       exact hc ht hu
 
-/-- Store C and the complement of A, both prefix closed. -/
+/-- A covering pair of prefix-closed sets specifying a tree: `nonBot` is the desired non-bottom
+cone and `nonTop` is the complement of the desired top cone. -/
 structure Pair (n : ℕ) where
-  c : PrefixSet n
-  n : PrefixSet n
-  cover : ∀ w, w ∈ c.carrier ∨ w ∈ n.carrier
+  /-- Prefix-closed set of non-bottom paths. -/
+  nonBot : Descriptive.tree (Fin n)
+  /-- Prefix-closed complement of the top cone. -/
+  nonTop : Descriptive.tree (Fin n)
+  /-- Every word belongs to at least one of the two sets. -/
+  cover : ∀ w, w ∈ nonBot ∨ w ∈ nonTop
 
-/-- Store the constructor observation and the complement of the top observation. -/
-def ofTree (t : DeciNSSE.Tree n) : Pair n :=
-  ⟨cobs t, cobs (DeciNSSE.Tree.dual t), fun w => by
-    classical
-    by_cases ha : aobs t w
-    · exact Or.inl (aobs_subset_cobs t w ha)
-    · exact Or.inr ((cobs_dual t w).mpr ha)⟩
-
-/-- Restrict both observations to paths beginning with the chosen child. -/
+/-- Restrict a covering pair to paths beginning with direction `b`. -/
 def Pair.child (p : Pair n) (b : Fin n) : Pair n :=
-  ⟨p.c.subtree b, p.n.subtree b, fun w => p.cover (b :: w)⟩
+  ⟨Descriptive.Tree.subAt p.nonBot [b], Descriptive.Tree.subAt p.nonTop [b],
+    fun w => p.cover (b :: w)⟩
 
-attribute [local instance] Classical.propDecidable
+section Realize
+
+open Classical
 
 private noncomputable def pairFn (p : Pair n) : List (Fin n) → Option Sym
-  | [] => if [] ∉ p.c.carrier then some Sym.bot else
-      if [] ∉ p.n.carrier then some Sym.top else some Sym.f
-  | b :: w => if [] ∈ p.c.carrier ∧ [] ∈ p.n.carrier then pairFn (p.child b) w else none
+  | [] => if [] ∉ p.nonBot then some Sym.bot else
+      if [] ∉ p.nonTop then some Sym.top else some Sym.f
+  | b :: w => if [] ∈ p.nonBot ∧ [] ∈ p.nonTop then pairFn (p.child b) w else none
 
 private theorem pairFn_child (p : Pair n) (w : List (Fin n)) (b : Fin n) :
     (pairFn p (w ++ [b])).isSome ↔ pairFn p w = some Sym.f := by
-  classical
   induction w generalizing p with
-  | nil => simp only [List.nil_append, pairFn]; split_ifs <;> simp_all
+  | nil =>
+    simp only [List.nil_append, pairFn]
+    split_ifs <;> simp_all
   | cons a w ih =>
     simp only [List.cons_append, pairFn]
     split_ifs <;> simp_all
 
-/-- Realize a covering pair of prefix-closed observations as a tree. -/
-noncomputable def realize (p : Pair n) : DeciNSSE.Tree n where
+/-- Realize a covering pair of prefix-closed sets as a tree. -/
+noncomputable def realize (p : Pair n) : Tree n where
   fn := pairFn p
   wf := by
-    constructor
-    · classical
-      simp only [pairFn]
-      split_ifs <;> simp
-    · exact pairFn_child p
+    refine ⟨?_, pairFn_child p⟩
+    simp only [pairFn]
+    split_ifs <;> simp
 
-/-- Absence of the empty constructor observation forces bottom. -/
-theorem realize_bot (p : Pair n) (h : [] ∉ p.c.carrier) : realize p = DeciNSSE.Tree.bot := by
-  classical
-  apply (DeciNSSE.Tree.root_eq_bot_iff _).mp
+/-- If `[] ∉ p.nonBot`, then `realize p = ⊥`. -/
+theorem realize_bot (p : Pair n) (h : [] ∉ p.nonBot) : realize p = Tree.bot := by
+  apply (Tree.root_eq_bot_iff _).mp
   simp [realize, pairFn, h]
 
-/-- Absence of the empty dual-constructor observation forces top. -/
-theorem realize_top (p : Pair n) (h : [] ∉ p.n.carrier) : realize p = DeciNSSE.Tree.top := by
-  classical
-  have hc : [] ∈ p.c.carrier := (p.cover []).resolve_right h
-  apply (DeciNSSE.Tree.root_eq_top_iff _).mp
+/-- If `[] ∉ p.nonTop`, then `realize p = ⊤`. -/
+theorem realize_top (p : Pair n) (h : [] ∉ p.nonTop) : realize p = Tree.top := by
+  have hc : [] ∈ p.nonBot := (p.cover []).resolve_right h
+  apply (Tree.root_eq_top_iff _).mp
   simp [realize, pairFn, h, hc]
 
-/-- Two present root observations yield a constructor of the child realizations. -/
-theorem realize_node (p : Pair n) (hc : [] ∈ p.c.carrier) (hn : [] ∈ p.n.carrier) :
-    realize p = DeciNSSE.Tree.node (fun i => realize (p.child i)) := by
-  classical
-  apply DeciNSSE.Tree.ext
-  funext w
-  cases w with
-  | nil => simp [realize, pairFn, hc, hn]
-  | cons i w => simp [realize, pairFn, hc, hn]
+/-- If `[]` belongs to both sets, then `realize p` is the constructor node of the realizations
+of its children. -/
+theorem realize_node (p : Pair n) (hc : [] ∈ p.nonBot) (hn : [] ∈ p.nonTop) :
+    realize p = Tree.node (fun i => realize (p.child i)) := by
+  ext1 w
+  cases w <;> simp [realize, pairFn, hc, hn]
 
-/-- The realized tree has exactly the specified observations. -/
+/-- `realize p` has non-bottom cone `p.nonBot` and top cone complement `p.nonTop`. -/
 theorem realize_observations (p : Pair n) (w : List (Fin n)) :
-    (w ∈ (cobs (realize p)).carrier ↔ w ∈ p.c.carrier) ∧
-    (aobs (realize p) w ↔ w ∉ p.n.carrier) := by
-  classical
+    (w ∈ nonBotCone (realize p) ↔ w ∈ p.nonBot) ∧
+    (topCone (realize p) w ↔ w ∉ p.nonTop) := by
   induction w generalizing p with
   | nil =>
-    by_cases hc : [] ∈ p.c.carrier
-    · by_cases hn : [] ∈ p.n.carrier
+    by_cases hc : [] ∈ p.nonBot
+    · by_cases hn : [] ∈ p.nonTop
       · rw [realize_node p hc hn]
-        simp [aobs, hc, hn]
-      · rw [realize_top p hn]; simp [hc, hn]
+        simp [topCone, hc, hn]
+      · rw [realize_top p hn]
+        simp [hc, hn]
     · have hn := (p.cover []).resolve_left hc
-      rw [realize_bot p hc]; simp [hc, hn]
+      rw [realize_bot p hc]
+      simp [hc, hn]
   | cons b w ih =>
-    by_cases hc : [] ∈ p.c.carrier
-    · by_cases hn : [] ∈ p.n.carrier
+    by_cases hc : [] ∈ p.nonBot
+    · by_cases hn : [] ∈ p.nonTop
       · rw [realize_node p hc hn]
         have hh := ih (p.child b)
-        simpa [cobs_node, aobs,
+        simpa [nonBotCone_node, topCone, Pair.child,
           Safety.hasLabel_node_cons _ _ _ Sym.bot (by decide),
-        Safety.hasLabel_node_cons _ _ _ Sym.top (by decide), Pair.child,
-          PrefixSet.subtree, PrefixSet.residual] using hh
-      · have hn' : b :: w ∉ p.n.carrier := fun h => hn (p.n.prefix_closed [] _ h)
+          Safety.hasLabel_node_cons _ _ _ Sym.top (by decide)] using hh
+      · have hn' : b :: w ∉ p.nonTop :=
+          fun h => hn (Descriptive.Tree.mem_of_prefix List.nil_prefix h)
         have hc' := (p.cover (b :: w)).resolve_right hn'
-        rw [realize_top p hn]; simp [hc', hn']
-    · have hc' : b :: w ∉ p.c.carrier := fun h => hc (p.c.prefix_closed [] _ h)
+        rw [realize_top p hn]
+        simp [hc', hn']
+    · have hc' : b :: w ∉ p.nonBot := fun h => hc (Descriptive.Tree.mem_of_prefix List.nil_prefix h)
       have hn' := (p.cover (b :: w)).resolve_left hc'
-      rw [realize_bot p hc]; simp [hc', hn']
+      rw [realize_bot p hc]
+      simp [hc', hn']
 
-/-- Realization has the specified constructor observation. -/
-@[simp] theorem cobs_realize (p : Pair n) : cobs (realize p) = p.c := by
-  ext w; exact (realize_observations p w).1
+/-- The non-bottom cone of `realize p` is `p.nonBot`. -/
+@[simp] theorem nonBotCone_realize (p : Pair n) : nonBotCone (realize p) = p.nonBot := by
+  ext w
+  exact (realize_observations p w).1
 
-/-- The dual of the realization has the specified second observation. -/
-@[simp] theorem cobs_dual_realize (p : Pair n) : cobs (DeciNSSE.Tree.dual (realize p)) = p.n := by
-  classical
-  ext w; rw [cobs_dual, (realize_observations p w).2]; simp
-
-/-- Equal constructor and dual-constructor observations determine equal trees. -/
-theorem observations_injective {t u : DeciNSSE.Tree n}
-    (hc : cobs t = cobs u) (hn : cobs (DeciNSSE.Tree.dual t) = cobs (DeciNSSE.Tree.dual u)) : t = u
-      := by
-  apply le_antisymm
-  · exact (order_iff t u).mpr (by simp [hc, hn])
-  · exact (order_iff u t).mpr (by simp [hc, hn])
-
-/-- Realizing the observations of a tree recovers that tree. -/
-@[simp] theorem realize_ofTree (t : DeciNSSE.Tree n) : realize (ofTree t) = t :=
-  observations_injective (cobs_realize _) (cobs_dual_realize _)
+end Realize
 
 end DeciENSSE.Core.Full.AC

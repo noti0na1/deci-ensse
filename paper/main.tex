@@ -1,47 +1,50 @@
-%% Existential subtype entailment, general version (any arity, any variance).
-%% Build: make (latexmk -pdf main.tex). Sections live in sections/; the first version is in v1/.
-\documentclass[acmsmall,screen,review,anonymous,nonacm]{acmart}
+\documentclass[a4paper,USenglish,cleveref,thm-restate,numberwithinsect]{lipics-v2021}
 \input{macros}
-\setcopyright{none}
-\acmJournal{PACMPL}\acmVolume{11}\acmNumber{POPL}\acmArticle{1}\acmDOI{}
-\citestyle{acmauthoryear}
-\begin{document}
+\hideLIPIcs
+\nolinenumbers
+\bibliographystyle{plainurl}
+
 \title{Existential Subtype Entailment Is Decidable for Non-Structural Subtyping}
-\author{Yaoyu Zhao}
-\email{yaoyu.zhao@epfl.ch}
-\affiliation{\institution{EPFL}\country{Switzerland}}
+\titlerunning{Existential Subtype Entailment Is Decidable for Non-Structural Subtyping}
+\author{Yaoyu Zhao}{EPFL, Switzerland}{yaoyu.zhao@epfl.ch}{}{}
+\authorrunning{Y. Zhao}
+\Copyright{Yaoyu Zhao}
+
+\ccsdesc[500]{Theory of computation~Type theory}
+\ccsdesc[500]{Theory of computation~Logic and verification}
+\ccsdesc[300]{Theory of computation~Formal languages and automata theory}
+\keywords{subtyping, subtype constraints, existential entailment, constrained types,
+decidability, automata, combinatorics on words, mechanized proof}
+
+\begin{document}
+\maketitle
 \begin{abstract}
 \input{sections/abstract}
 \end{abstract}
-\maketitle
+
 \input{sections/intro}
-\input{sections/background}
-\input{sections/leaf}
-\input{sections/characterization}
-\input{sections/classes}
-\input{sections/summaries}
-\input{sections/units}
-\input{sections/extraction}
-\input{sections/nonmortal}
-\input{sections/mortal}
-\input{sections/assembly}
-\input{sections/applications}
-\input{sections/complexity}
+\input{sections/prelim}
+\input{sections/horn}
+\input{sections/reading}
+\input{sections/holes}
+\input{sections/certificates}
+\input{sections/general}
 \input{sections/mechanization}
 \input{sections/related}
 \input{sections/conclusion}
-\input{sections/disclaimer}
-\bibliographystyle{ACM-Reference-Format}
+\input{sections/llm}
+
 \bibliography{refs}
+
 \appendix
-\crefalias{section}{appendix}\crefalias{subsection}{appendix}
-\input{sections/appendix-nsse}
-\input{sections/appendix-leaf}
-\input{sections/appendix-classes}
+\crefalias{section}{appendix}
+\crefalias{subsection}{appendix}
+\input{sections/appendix-horn}
 \input{sections/appendix-summaries}
-\input{sections/appendix-nonmortal}
-\input{sections/appendix-mortal}
-\input{sections/appendix-applications}
+\input{sections/appendix-pump}
+\input{sections/appendix-descent}
+\input{sections/appendix-classes}
+\input{sections/appendix-general}
 \input{sections/appendix-complexity}
 \input{sections/appendix-lean}
 \end{document}

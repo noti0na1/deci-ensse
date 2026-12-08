@@ -1,45 +1,88 @@
 import DeciENSSE.Semantics
-import DeciENSSE.Core.Full.Basic
-import DeciENSSE.Core.Mixed.Leaf
-import DeciNSSE.Satisfiability.Cycle
+import DeciENSSE.TreeClass
+import DeciENSSE.Core.Mixed.Horn.Leaf
+import DeciENSSE.Trees.Finite
 
-/-! # Trees without top: the top-freeness gadget
+/-! # Top-free trees and the top-freeness gadget
 
-Let the constructor `f` be covariant. The *gadget* on a variable `v`, with a fresh variable
-`y`, is the pair of literals `v ≤ y ∧ y ≤ f(y, …, y)`. It forces `v` to be top-free, and in
-each tree class every top-free tree `t` has a witness `y`: the regular tree `Ω = f(Ω, …, Ω)`
-for arbitrary and regular trees, and the full finite tree `T_{h(t)+1}` for finite trees.
+Let the constructor `f` be covariant. A *guard* of a family of trees is a tree `y` above every
+member with `y ≤ f(y, …, y)` (`TopFree.IsGuard`). The inequality `y ≤ f(y, …, y)` forces `y` to be
+top-free, so every member of a guarded family is top-free (`TopFree.IsGuard.topFree`). Conversely,
+in each of the three tree classes every finite set of top-free trees has a guard in the class:
+the regular tree `Ω = f(Ω, …, Ω)` over arbitrary and regular trees, and the full finite tree `T_K`
+of maximal height `K` over finite trees. `TopFree.HasGuards C` expresses this property for a class
+`C`.
 
-Adding the gadget for every visible and every hidden variable therefore reduces existential
-entailment over `{⊥, f}`, where all values are top-free, to existential entailment over
-`{⊥, f, ⊤}` in the same tree class (`TopFree.existsEntailsTIn_iff_gadget`). The visible
-carrier `X` becomes `X ⊕ X` and the hidden carrier `Z` becomes `Z ⊕ Z`, the right copies
-holding the witnesses. The three deciders for `{⊥, f}` in `DeciENSSE.Main` are built on this
-reduction.
+The *top-freeness gadget* introduces one guard variable `g_X` above all visible variables and one
+guard variable `g_Z` above all hidden variables, adding `x ≤ g_X` for each visible `x`, `z ≤ g_Z`
+for each hidden `z`, and `g ≤ f(g, …, g)` for both guards. It reduces existential entailment over
+`{⊥, f}` (with top-free interpretations) to full-signature covariant existential entailment over
+`{⊥, f, ⊤}` in the same tree class (`TopFree.existsEntailsTIn_iff_gadget`). The visible carrier
+becomes `Option X` and the hidden carrier becomes `Option Z`, with `none` serving as the guard;
+the hidden guard must remain hidden because it is chosen after the visible values. The deciders
+for `{⊥, f}` in `DeciENSSE.Main`, `DeciENSSE.Flattening`, and `DeciENSSE.Subsumption` are built on
+this reduction.
 
 ## Main declarations
 
-- `TopFree.of_isWitness`: if `t ≤ y ≤ f(y, …, y)`, then `y` and `t` are top-free (the gadget
-  lemma, part 1, from `TopFree.of_le_node` and `TopFree.mono`).
-- `TopFree.isWitness_allF`, `FTree.full`, `FTree.isWitness_full`: the witnesses `Ω` and
-  `T_{h(t)+1}`, with the height `FTree.height` of the shared library (the gadget lemma,
-  part 2).
-- `TopFree.HasWitnesses`: a tree class in which every top-free tree has a witness;
-  `hasWitnesses_all`, `hasWitnesses_reg` and `hasWitnesses_fin` for the three classes.
-- `TopFree.gadget`, `TopFree.gadgetAnte`, `TopFree.gadgetCons`: the translation, which adds
-  two literals per variable (`length_gadgetAnte`, `length_gadgetCons`).
-- `TopFree.existsEntailsTIn_iff_gadget`: the reduction in a class with witnesses, with the
-  instances `existsEntailsT_iff_gadget`, `existsEntailsTReg_iff_gadget` and
-  `existsEntailsTFin_iff_gadget`.
-- `TopFree.le_iff_constructor_subset`, with `le_of_constructor_subset` and
-  `constructor_subset_of_le`: on top-free trees the covariant order is inclusion of
-  constructor positions.
+- `FTree.full`, `FTree.full_le_node`, `FTree.toTree_le_full`, `FTree.isGuard_full`: full finite
+  trees `T_K` serving as finite guards.
+- `TopFree.IsGuard`, `TopFree.IsGuard.topFree`, `TopFree.isGuard_allF`: guards and the regular
+  guard `Ω`.
+- `TopFree.HasGuards`, `TopFree.hasGuards_all`, `TopFree.hasGuards_reg`, `TopFree.hasGuards_fin`,
+  `TreeClass.hasGuards`: common-guard existence in the three tree classes.
+- `TopFree.guard`, `TopFree.gadgetAnte`, `TopFree.gadgetCons`: the gadget translation and its
+  linear literal counts (`length_gadgetAnte`, `length_gadgetCons`).
+- `TopFree.existsEntailsTIn_iff_gadget`, `existsEntailsT_iff_gadget`,
+  `existsEntailsTReg_iff_gadget`, `existsEntailsTFin_iff_gadget`: the gadget reduction.
+- `TreeClass.ContainsTopFree`, `TopFree.le_iff_constructor_subset`: top-free class membership and
+  constructor-position characterization of the covariant order.
 -/
 
 namespace DeciENSSE
-open DeciNSSE Core.Full
+
+open Core.Full
 
 variable {n : ℕ}
+
+/-! ## Full finite trees -/
+
+namespace FTree
+
+/-- The full finite trees `T₀ = ⊥` and `T_{k+1} = f(T_k, …, T_k)`: positions of `T_k` are words
+of length at most `k`, labeled `f` strictly below length `k` and `⊥` at length `k`. -/
+def full : ℕ → FTree n
+  | 0 => bot
+  | k + 1 => node fun _ => full k
+
+/-- `T₀ = ⊥`. -/
+@[simp] theorem full_zero : (full 0 : FTree n) = bot := rfl
+
+/-- `T_{k+1} = f(T_k, …, T_k)`. -/
+@[simp] theorem full_succ (k : ℕ) : (full (k + 1) : FTree n) = node fun _ => full k := rfl
+
+/-- `T_k ≤ T_{k+1} = f(T_k, …, T_k)`. -/
+theorem full_le_node (k : ℕ) :
+    (full k : FTree n).toTree ≤ Tree.node fun _ => (full k).toTree := by
+  induction k with
+  | zero => exact Tree.bot_le _
+  | succ k ih => simpa using fun _ => ih
+
+/-- Every top-free finite tree of height at most `k` lies below `T_k`. -/
+theorem toTree_le_full {a : FTree n} (ha : TopFree a.toTree) {k : ℕ} (hk : a.height ≤ k) :
+    a.toTree ≤ (full k).toTree := by
+  induction a generalizing k with
+  | bot => exact Tree.bot_le _
+  | top => exact absurd (by simp) (ha [])
+  | node a ih =>
+    rw [height_node] at hk
+    obtain ⟨k, rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
+    simp only [toTree_node, full_succ, Tree.node_le_node_iff]
+    intro i
+    exact ih i (fun w => ha (i :: w))
+      ((Finset.le_sup (f := fun i => (a i).height) (Finset.mem_univ i)).trans (by omega))
+
+end FTree
 
 namespace TopFree
 
@@ -49,9 +92,8 @@ namespace TopFree
 @[simp] protected theorem bot : TopFree (Tree.bot : Tree n) := by
   intro w; cases w <;> simp
 
-/-- A constructor tree is top-free exactly when all its children are. -/
-theorem node_iff (a : Fin n → Tree n) :
-    TopFree (DeciNSSE.Tree.node a) ↔ ∀ i, TopFree (a i) := by
+/-- A constructor tree is top-free if and only if all of its children are top-free. -/
+theorem node_iff (a : Fin n → Tree n) : TopFree (Tree.node a) ↔ ∀ i, TopFree (a i) := by
   constructor
   · intro h i w; simpa using h (i :: w)
   · intro h w
@@ -59,19 +101,17 @@ theorem node_iff (a : Fin n → Tree n) :
     | nil => simp
     | cons i w => simpa using h i w
 
-/-- A tree is top-free exactly when its covariant leaf cone of sign 0, the set of words with
-a prefix labeled `⊤`, is empty. -/
-theorem iff_leaf (t : Tree n) :
-    TopFree t ↔ Core.Mixed.leaf (fun _ => false) t false = ∅ := by
-  simp only [Core.Mixed.leaf, normalize_false_variance, AC.aobs, Safety.HasLabel,
+/-- A tree is top-free if and only if its covariant `⊤`-cone is empty. -/
+theorem iff_leaf (t : Tree n) : TopFree t ↔ Core.Mixed.leaf (fun _ => false) t false = ∅ := by
+  simp only [Core.Mixed.leaf, normalize_false_variance, AC.topCone, Safety.HasLabel,
     Set.eq_empty_iff_forall_notMem, Set.mem_ofPred_eq, not_exists, not_and]
   constructor
   · exact fun ht _ p _ hp => ht p hp
   · exact fun h w hw => h w w (List.prefix_refl w) hw
 
-/-- `y ≤ f(y, …, y)` forces `y` to be top-free: the sign-0 cone `L` of `y` satisfies
-`L ⊆ ⋃ᵢ i L`, so it has no shortest word. -/
-theorem of_le_node {y : Tree n} (hy : y ≤ DeciNSSE.Tree.node fun _ => y) : TopFree y := by
+/-- The inequality `y ≤ f(y, …, y)` forces `y` to be top-free: its covariant `⊤`-cone `L`
+satisfies `L ⊆ ⋃ᵢ i L` and therefore has no shortest word. -/
+theorem of_le_node {y : Tree n} (hy : y ≤ Tree.node fun _ => y) : TopFree y := by
   have hle := ((Core.Mixed.treeLe_iff_leaf (fun _ => false) _ _).mp
     ((treeLe_false_iff_le _ _).mpr hy)).1
   rw [iff_leaf, Set.eq_empty_iff_forall_notMem]
@@ -91,207 +131,199 @@ theorem mono {t u : Tree n} (hu : TopFree u) (h : t ≤ u) : TopFree t := by
     ((treeLe_false_iff_le _ _).mpr h)).1
   exact Set.subset_empty_iff.mp (hu ▸ hle)
 
-/-! ## Gadget witnesses -/
+/-! ## Guards -/
 
-/-- `y` is a gadget witness for `t`: `t ≤ y ≤ f(y, …, y)`. -/
-def IsWitness (t y : Tree n) : Prop := t ≤ y ∧ y ≤ DeciNSSE.Tree.node fun _ => y
+/-- `y` is a *guard* of the family `ρ` when `ρ i ≤ y` for every `i` and `y ≤ f(y, …, y)`. -/
+def IsGuard {ι : Type*} (ρ : ι → Tree n) (y : Tree n) : Prop :=
+  (∀ i, ρ i ≤ y) ∧ y ≤ Tree.node fun _ => y
 
-/-- **The gadget lemma, part 1.** A tree with a gadget witness is top-free. -/
-theorem of_isWitness {t y : Tree n} (h : IsWitness t y) : TopFree t :=
-  (of_le_node h.2).mono h.1
+/-- **Guards force top-freeness.** Every member of a guarded family is top-free. -/
+theorem IsGuard.topFree {ι : Type*} {ρ : ι → Tree n} {y : Tree n} (h : IsGuard ρ y) (i : ι) :
+    TopFree (ρ i) :=
+  (of_le_node h.2).mono (h.1 i)
 
-/-- **The gadget lemma, part 2, regular witness.** `Ω = f(Ω, …, Ω)` is a gadget witness for
-every top-free tree. -/
-theorem isWitness_allF {t : Tree n} (ht : TopFree t) : IsWitness t (RGraph.allF n).unfold := by
-  refine ⟨?_, le_of_eq RGraph.allF_unfold_node⟩
+/-- **The regular guard.** `Ω = f(Ω, …, Ω)` guards every family of top-free trees. -/
+theorem isGuard_allF {ι : Type*} {ρ : ι → Tree n} (h : ∀ i, TopFree (ρ i)) :
+    IsGuard ρ (RGraph.allF n).unfold := by
+  refine ⟨fun i => ?_, le_of_eq RGraph.allF_unfold_node⟩
   rw [← treeLe_false_iff_le, Core.Mixed.treeLe_iff_leaf, Core.Mixed.leaf_allF,
-    Core.Mixed.leaf_allF, (iff_leaf t).mp ht]
+    Core.Mixed.leaf_allF, (iff_leaf _).mp (h i)]
   exact ⟨le_rfl, Set.empty_subset _⟩
 
-end TopFree
+/-- **The finite guard.** `T_K` guards every family of top-free finite trees of height at most `K`.
+For `n ≥ 1`, `FTree.height` is the maximal length of a position; at arity zero, `f()` has height
+`1`. -/
+theorem _root_.DeciENSSE.FTree.isGuard_full {ι : Type*} {ρ : ι → FTree n}
+    (h : ∀ i, TopFree (ρ i).toTree) {K : ℕ} (hK : ∀ i, (ρ i).height ≤ K) :
+    IsGuard (fun i => (ρ i).toTree) (FTree.full K).toTree :=
+  ⟨fun i => FTree.toTree_le_full (h i) (hK i), FTree.full_le_node K⟩
 
-end DeciENSSE
+/-! ## Guards in the three tree classes -/
 
-/-! ## The full finite trees -/
+/-- A tree class `C` has *common guards* when every finite set of top-free trees in `C` has a
+guard in `C`. -/
+def HasGuards (C : Tree n → Prop) : Prop :=
+  ∀ T : Set (Tree n), T.Finite → (∀ t ∈ T, TopFree t ∧ C t) →
+    ∃ y, C y ∧ (∀ t ∈ T, t ≤ y) ∧ y ≤ Tree.node fun _ => y
 
-namespace DeciNSSE.FTree
-open DeciENSSE
-variable {n : ℕ}
+/-- In a class with common guards, every finite family of top-free trees in the class has a guard in
+the class. -/
+theorem HasGuards.guard {C : Tree n → Prop} (hC : HasGuards C) {ι : Type*} [Finite ι]
+    (ρ : ι → Tree n) (h : ∀ i, TopFree (ρ i) ∧ C (ρ i)) : ∃ y, C y ∧ IsGuard ρ y := by
+  obtain ⟨y, hy, hle, hn⟩ := hC (Set.range ρ) (Set.finite_range ρ) (by
+    rintro _ ⟨i, rfl⟩; exact h i)
+  exact ⟨y, hy, fun i => hle _ ⟨i, rfl⟩, hn⟩
 
-/-- The full finite trees `T₀ = ⊥` and `T_{k+1} = f(T_k, …, T_k)`: the positions of `T_k`
-are the words of length at most `k`, labeled `f` below length `k` and `⊥` at length `k`. -/
-def full : ℕ → FTree n
-  | 0 => bot
-  | k + 1 => node fun _ => full k
+/-- Arbitrary trees admit the common guard `Ω = f(Ω, …, Ω)`. -/
+theorem hasGuards_all : HasGuards (fun _ : Tree n => True) := fun T _ hT =>
+  have guard := isGuard_allF (ρ := ((↑) : T → Tree n)) fun t => (hT t t.2).1
+  ⟨_, trivial, fun t ht => guard.1 ⟨t, ht⟩, guard.2⟩
 
-@[simp] theorem full_zero : (full 0 : FTree n) = bot := rfl
+/-- Regular trees admit the common guard `Ω`, the unfolding of a one-state graph. -/
+theorem hasGuards_reg : HasGuards fun t : Tree n => ∃ g : RGraph n, g.unfold = t :=
+  fun T _ hT =>
+    have guard := isGuard_allF (ρ := ((↑) : T → Tree n)) fun t => (hT t t.2).1
+    ⟨_, ⟨_, rfl⟩, fun t ht => guard.1 ⟨t, ht⟩, guard.2⟩
 
-@[simp] theorem full_succ (k : ℕ) : (full (k + 1) : FTree n) = node fun _ => full k := rfl
+/-- Finite trees admit the common guard `T_K`, where `K` is the maximal height in the set. -/
+theorem hasGuards_fin : HasGuards fun t : Tree n => ∃ a : FTree n, a.toTree = t := by
+  classical
+  intro T hT hTf
+  have : Nonempty (FTree n) := ⟨FTree.bot⟩
+  choose! a ha using fun t (ht : t ∈ T) => (hTf t ht).2
+  let K := hT.toFinset.sup fun t => (a t).height
+  have guard := FTree.isGuard_full (ρ := fun t : T => a t) (K := K)
+    (fun t => by rw [ha t t.2]; exact (hTf t t.2).1)
+    (fun t => Finset.le_sup (f := fun t => (a t).height) (by simp))
+  refine ⟨(FTree.full K).toTree, ⟨_, rfl⟩, fun t ht => ?_, guard.2⟩
+  simpa only [ha t ht] using guard.1 ⟨t, ht⟩
 
-/-- `T_k ≤ T_{k+1} = f(T_k, …, T_k)`. -/
-theorem full_le_node (k : ℕ) :
-    (full k : FTree n).toTree ≤ Tree.node fun _ => (full k).toTree := by
-  induction k with
-  | zero => exact Tree.bot_le _
-  | succ k ih => simpa using fun _ => ih
-
-/-- A top-free finite tree `t` lies below `T_k` for every `k ≥ h(t)`, where the height `h(t)`
-counts the constructors on a longest path (`FTree.height`). -/
-theorem toTree_le_full {a : FTree n} (ha : TopFree a.toTree) {k : ℕ} (hk : a.height ≤ k) :
-    a.toTree ≤ (full k).toTree := by
-  induction a generalizing k with
-  | bot => exact Tree.bot_le _
-  | top => exact absurd (by simp) (ha [])
-  | node a ih =>
-    rw [height_node] at hk
-    obtain ⟨k, rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-    simp only [toTree_node, full_succ, Tree.node_le_node_iff]
-    intro i
-    exact ih i ((TopFree.node_iff _).mp ha i)
-      ((Finset.le_sup (f := fun i => (a i).height) (Finset.mem_univ i)).trans (by omega))
-
-/-- **The gadget lemma, part 2, finite witness.** `T_{h(t)+1}` is a gadget witness for every
-top-free finite tree `t`. For `n ≥ 1` the height `h(t)` is the maximal length of a position of
-`t`; at arity zero it is one for `f()`, and `T_{h(t)+1} = f()` in both readings. -/
-theorem isWitness_full {a : FTree n} (ha : TopFree a.toTree) :
-    TopFree.IsWitness a.toTree (full (a.height + 1)).toTree :=
-  ⟨toTree_le_full ha (Nat.le_succ _), full_le_node _⟩
-
-end DeciNSSE.FTree
-
-namespace DeciENSSE
-open DeciNSSE Core.Full
-
-variable {n : ℕ}
-
-namespace TopFree
-
-/-! ## Witnesses in the three tree classes -/
-
-/-- In the tree class `C`, every top-free tree has a gadget witness. -/
-def HasWitnesses (C : Tree n → Prop) : Prop :=
-  ∀ t, TopFree t → C t → ∃ y, C y ∧ IsWitness t y
-
-/-- Arbitrary trees have the witness `Ω`. -/
-theorem hasWitnesses_all : HasWitnesses (fun _ : Tree n => True) :=
-  fun _ ht _ => ⟨_, trivial, isWitness_allF ht⟩
-
-/-- Regular trees have the witness `Ω`, the unfolding of a one-state graph. -/
-theorem hasWitnesses_reg : HasWitnesses fun t : Tree n => ∃ g : RGraph n, g.unfold = t :=
-  fun _ ht _ => ⟨_, ⟨_, rfl⟩, isWitness_allF ht⟩
-
-/-- Finite trees have the witness `T_{h(t)+1}`. -/
-theorem hasWitnesses_fin : HasWitnesses fun t : Tree n => ∃ a : FTree n, a.toTree = t := by
-  rintro _ ht ⟨a, rfl⟩
-  exact ⟨_, ⟨_, rfl⟩, FTree.isWitness_full ht⟩
-
-/-! ## The translation -/
+/-! ## The gadget translation -/
 
 variable {X Z V : Type*}
 
-/-- The gadget `v ≤ y ∧ y ≤ f(y, …, y)` on `v`, with witness variable `y`. -/
-def gadget (v y : V) : List (LitT n V) := [.le v y, .lef y fun _ => y]
+/-- Guard literals on `vs` with guard variable `g`: `g ≤ f(g, …, g)` and `v ≤ g` for each `v` in
+`vs`. -/
+def guard (vs : List V) (g : V) : List (LitT n V) :=
+  .leF g (fun _ => g) :: vs.map (.le · g)
 
-/-- The antecedent `φ♮` over `X ⊕ X`: `φ` on the left copy, and a gadget from every listed
-`x` to its right copy. -/
-def gadgetAnte (xs : List X) (φ : List (LitT n X)) : List (LitT n (X ⊕ X)) :=
-  φ.map (LitT.map .inl) ++ xs.flatMap fun x => gadget (.inl x) (.inr x)
+/-- Guarded antecedent `φ♮` over `Option X`: `φ` on `some`, plus a guard from every listed `x` to
+the visible guard variable `none`. -/
+def gadgetAnte (xs : List X) (φ : List (LitT n X)) : List (LitT n (Option X)) :=
+  φ.map (LitT.map some) ++ guard (xs.map some) none
 
-/-- The consequent `ψ♮` over the visible `X ⊕ X` and the hidden `Z ⊕ Z`: `ψ` on the left
-copies, and a gadget from every listed hidden `z` to its right copy. -/
+/-- Guarded consequent `ψ♮` over visible `Option X` and hidden `Option Z`: `ψ` on `some`, plus a
+guard from every listed hidden `z` to the hidden guard variable `none`. -/
 def gadgetCons (zs : List Z) (ψ : List (LitT n (X ⊕ Z))) :
-    List (LitT n ((X ⊕ X) ⊕ (Z ⊕ Z))) :=
-  ψ.map (LitT.map (Sum.map .inl .inl)) ++
-    zs.flatMap fun z => gadget (.inr (.inl z)) (.inr (.inr z))
+    List (LitT n (Option X ⊕ Option Z)) :=
+  ψ.map (LitT.map (Sum.map some some)) ++ guard (zs.map (.inr ∘ some)) (.inr none)
 
-/-- The translation adds two literals for every visible variable. -/
+/-- `gadgetAnte` adds one literal per listed visible variable plus one guard self-bound. -/
 @[simp] theorem length_gadgetAnte (xs : List X) (φ : List (LitT n X)) :
-    (gadgetAnte xs φ).length = φ.length + 2 * xs.length := by
-  simp [gadgetAnte, gadget, List.length_flatMap, mul_comm]
+    (gadgetAnte xs φ).length = φ.length + xs.length + 1 := by
+  simp [gadgetAnte, guard]; omega
 
-/-- The translation adds two literals for every hidden variable. -/
+/-- `gadgetCons` adds one literal per listed hidden variable plus one guard self-bound. -/
 @[simp] theorem length_gadgetCons (zs : List Z) (ψ : List (LitT n (X ⊕ Z))) :
-    (gadgetCons zs ψ).length = ψ.length + 2 * zs.length := by
-  simp [gadgetCons, gadget, List.length_flatMap, mul_comm]
+    (gadgetCons zs ψ).length = ψ.length + zs.length + 1 := by
+  simp [gadgetCons, guard]; omega
 
-/-- A gadget holds when its witness variable holds a gadget witness. -/
-@[simp] theorem satT_gadget (ρ : V → Tree n) (v y : V) :
-    SatT (fun _ => false) ρ (gadget v y) ↔ IsWitness (ρ v) (ρ y) := by
-  simp [gadget, SatT, HoldsT, IsWitness, Function.comp_def]
+/-- Guard literals hold if and only if the guard variable holds a guard of the listed variables. -/
+theorem satT_guard (ρ : V → Tree n) (vs : List V) (g : V) :
+    SatT (fun _ => false) ρ (guard vs g) ↔
+      (∀ v ∈ vs, ρ v ≤ ρ g) ∧ ρ g ≤ Tree.node fun _ => ρ g := by
+  simp [guard, SatT, HoldsT, Function.comp_def, and_comm]
 
-/-- Satisfaction of `φ♮` when every visible variable is listed. -/
+/-- Satisfaction of `φ♮` when every visible variable appears in `xs`. -/
 theorem satT_gadgetAnte {xs : List X} (hxs : ∀ x, x ∈ xs) (φ : List (LitT n X))
-    (ρ : X ⊕ X → Tree n) :
+    (ρ : Option X → Tree n) :
     SatT (fun _ => false) ρ (gadgetAnte xs φ) ↔
-      SatT (fun _ => false) (ρ ∘ .inl) φ ∧ ∀ x, IsWitness (ρ (.inl x)) (ρ (.inr x)) := by
-  simp [gadgetAnte, hxs]
+      SatT (fun _ => false) (ρ ∘ some) φ ∧ IsGuard (ρ ∘ some) (ρ none) := by
+  simp [gadgetAnte, satT_guard, IsGuard, hxs]
 
-/-- Satisfaction of `ψ♮` when every hidden variable is listed. -/
+/-- Satisfaction of `ψ♮` when every hidden variable appears in `zs`. -/
 theorem satT_gadgetCons {zs : List Z} (hzs : ∀ z, z ∈ zs) (ψ : List (LitT n (X ⊕ Z)))
-    (ρ : X ⊕ X → Tree n) (σ : Z ⊕ Z → Tree n) :
+    (ρ : Option X → Tree n) (σ : Option Z → Tree n) :
     SatT (fun _ => false) (Sum.elim ρ σ) (gadgetCons zs ψ) ↔
-      SatT (fun _ => false) (Sum.elim (ρ ∘ .inl) (σ ∘ .inl)) ψ ∧
-        ∀ z, IsWitness (σ (.inl z)) (σ (.inr z)) := by
-  simp [gadgetCons, hzs, Sum.elim_comp_map]
+      SatT (fun _ => false) (Sum.elim (ρ ∘ some) (σ ∘ some)) ψ ∧
+        IsGuard (σ ∘ some) (σ none) := by
+  simp [gadgetCons, satT_guard, IsGuard, hzs, Sum.elim_comp_map]
 
-/-! ## The reduction -/
+/-- Extend an assignment to `Option X` by placing guard value `y` at `none`. -/
+def withGuard (ρ : X → Tree n) (y : Tree n) : Option X → Tree n :=
+  fun o => o.elim y ρ
 
-/-- **The gadget theorem.** In a tree class `C` in which every top-free tree has a gadget
-witness, covariant existential entailment with all values top-free trees of `C` is covariant
-existential entailment over `C` after adding the gadget on every visible and every hidden
-variable. The systems may be arbitrary; over `{⊥, f}` they have no literal `x = ⊤`. -/
-theorem existsEntailsTIn_iff_gadget {C : Tree n → Prop} (hC : HasWitnesses C)
+/-- `withGuard` agrees with `ρ` on original variables. -/
+@[simp] theorem withGuard_some (ρ : X → Tree n) (y : Tree n) : withGuard ρ y ∘ some = ρ := rfl
+
+/-- `withGuard` assigns `y` to the guard variable `none`. -/
+@[simp] theorem withGuard_none (ρ : X → Tree n) (y : Tree n) : withGuard ρ y none = y := rfl
+
+/-- Extending a class-`C` assignment by a class-`C` guard stays in `C`. -/
+theorem withGuard_mem {C : Tree n → Prop} {ρ : X → Tree n} {y : Tree n} (hρ : ∀ x, C (ρ x))
+    (hy : C y) : ∀ o, C (withGuard ρ y o) := by
+  rintro (_ | x)
+  exacts [hy, hρ x]
+
+/-! ## The gadget reduction -/
+
+/-- A type covered by a list is finite. -/
+theorem finite_of_forall_mem {l : List V} (h : ∀ v, v ∈ l) : Finite V :=
+  Finite.of_surjective l.get fun v => List.mem_iff_get.mp (h v)
+
+/-- **The gadget theorem.** In any tree class `C` with common guards, covariant existential
+entailment restricted to top-free trees in `C` is equivalent to covariant existential entailment
+over `C` for the guarded systems `(φ♮, ψ♮)`. -/
+theorem existsEntailsTIn_iff_gadget {C : Tree n → Prop} (hC : HasGuards C)
     {xs : List X} (hxs : ∀ x, x ∈ xs) {zs : List Z} (hzs : ∀ z, z ∈ zs)
     (φ : List (LitT n X)) (ψ : List (LitT n (X ⊕ Z))) :
     ExistsEntailsTIn (fun t => TopFree t ∧ C t) (fun _ => false) φ ψ ↔
       ExistsEntailsTIn C (fun _ => false) (gadgetAnte xs φ) (gadgetCons zs ψ) := by
+  have : Finite X := finite_of_forall_mem hxs
+  have : Finite Z := finite_of_forall_mem hzs
   constructor
   · intro H ρ hρ hs
-    obtain ⟨hφ, hw⟩ := (satT_gadgetAnte hxs φ ρ).mp hs
-    obtain ⟨σ, hσ, hψ⟩ := H (ρ ∘ .inl) (fun x => ⟨of_isWitness (hw x), hρ _⟩) hφ
-    choose y hyC hy using fun z => hC (σ z) (hσ z).1 (hσ z).2
-    refine ⟨Sum.elim σ y, ?_, (satT_gadgetCons hzs ψ ρ _).mpr ⟨hψ, hy⟩⟩
-    rintro (z | z)
-    exacts [(hσ z).2, hyC z]
+    obtain ⟨hφ, hg⟩ := (satT_gadgetAnte hxs φ ρ).mp hs
+    obtain ⟨σ, hσ, hψ⟩ := H (ρ ∘ some) (fun x => ⟨hg.topFree x, hρ _⟩) hφ
+    obtain ⟨y, hyC, hy⟩ := hC.guard σ hσ
+    exact ⟨withGuard σ y, withGuard_mem (fun z => (hσ z).2) hyC,
+      (satT_gadgetCons hzs ψ ρ _).mpr ⟨hψ, hy⟩⟩
   · intro H ρ hρ hs
-    choose y hyC hy using fun x => hC (ρ x) (hρ x).1 (hρ x).2
-    obtain ⟨σ, hσ, hψ⟩ := H (Sum.elim ρ y) (by rintro (x | x); exacts [(hρ x).2, hyC x])
+    obtain ⟨y, hyC, hy⟩ := hC.guard ρ hρ
+    obtain ⟨σ, hσ, hψ⟩ := H (withGuard ρ y) (withGuard_mem (fun x => (hρ x).2) hyC)
       ((satT_gadgetAnte hxs φ _).mpr ⟨hs, hy⟩)
-    obtain ⟨hψ, hw⟩ := (satT_gadgetCons hzs ψ _ σ).mp hψ
-    exact ⟨σ ∘ .inl, fun z => ⟨of_isWitness (hw z), hσ _⟩, hψ⟩
+    obtain ⟨hψ, hg⟩ := (satT_gadgetCons hzs ψ _ σ).mp hψ
+    exact ⟨σ ∘ some, fun z => ⟨hg.topFree z, hσ _⟩, hψ⟩
 
 /-- The gadget theorem over arbitrary trees. -/
 theorem existsEntailsT_iff_gadget {xs : List X} (hxs : ∀ x, x ∈ xs)
     {zs : List Z} (hzs : ∀ z, z ∈ zs) (φ : List (LitT n X)) (ψ : List (LitT n (X ⊕ Z))) :
     ExistsEntailsTIn TopFree (fun _ => false) φ ψ ↔
       ExistsEntailsT (fun _ => false) (gadgetAnte xs φ) (gadgetCons zs ψ) := by
-  have h := existsEntailsTIn_iff_gadget hasWitnesses_all hxs hzs φ ψ
+  have h := existsEntailsTIn_iff_gadget hasGuards_all hxs hzs φ ψ
   simp only [and_true] at h
   exact h
 
 /-- The gadget theorem over regular trees. -/
 theorem existsEntailsTReg_iff_gadget {xs : List X} (hxs : ∀ x, x ∈ xs)
     {zs : List Z} (hzs : ∀ z, z ∈ zs) (φ : List (LitT n X)) (ψ : List (LitT n (X ⊕ Z))) :
-    ExistsEntailsTIn (fun t => TopFree t ∧ ∃ g : RGraph n, g.unfold = t) (fun _ => false)
-        φ ψ ↔
+    ExistsEntailsTIn (fun t => TopFree t ∧ ∃ g : RGraph n, g.unfold = t) (fun _ => false) φ ψ ↔
       ExistsEntailsTReg (fun _ => false) (gadgetAnte xs φ) (gadgetCons zs ψ) :=
-  (existsEntailsTIn_iff_gadget hasWitnesses_reg hxs hzs φ ψ).trans
-    (existsEntailsTReg_iff _ _ _).symm
+  (existsEntailsTIn_iff_gadget hasGuards_reg hxs hzs φ ψ).trans
+    (TreeClass.regular.existsEntailsTIn_iff_presentation _ _ _)
 
 /-- The gadget theorem over finite trees. -/
 theorem existsEntailsTFin_iff_gadget {xs : List X} (hxs : ∀ x, x ∈ xs)
     {zs : List Z} (hzs : ∀ z, z ∈ zs) (φ : List (LitT n X)) (ψ : List (LitT n (X ⊕ Z))) :
-    ExistsEntailsTIn (fun t => TopFree t ∧ ∃ a : FTree n, a.toTree = t) (fun _ => false)
-        φ ψ ↔
+    ExistsEntailsTIn (fun t => TopFree t ∧ ∃ a : FTree n, a.toTree = t) (fun _ => false) φ ψ ↔
       ExistsEntailsTFin (fun _ => false) (gadgetAnte xs φ) (gadgetCons zs ψ) :=
-  (existsEntailsTIn_iff_gadget hasWitnesses_fin hxs hzs φ ψ).trans
-    (existsEntailsTFin_iff _ _ _).symm
+  (existsEntailsTIn_iff_gadget hasGuards_fin hxs hzs φ ψ).trans
+    (TreeClass.finite.existsEntailsTIn_iff_presentation _ _ _)
 
-/-! ## Constructor positions
+/-! ## Constructor positions -/
 
-On top-free trees the covariant order is inclusion of constructor positions. -/
-
-/-- Inclusion of constructor positions gives the covariant order below a top-free tree. -/
+/-- Inclusion of constructor positions implies the covariant order when the lower tree is
+top-free. -/
 theorem le_of_constructor_subset {t u : Tree n} (ht : TopFree t)
     (h : ∀ w, t.fn w = some Sym.f → u.fn w = some Sym.f) : t ≤ u := by
   intro w a b ha hb
@@ -299,11 +331,12 @@ theorem le_of_constructor_subset {t u : Tree n} (ht : TopFree t)
   | bot => exact Sym.bot_le _
   | top => exact False.elim (ht w ha)
   | f =>
-    have : b = Sym.f := Option.some.inj (hb.symm.trans (h w ha))
-    subst b; exact le_rfl
+    have hbEq : b = Sym.f := Option.some.inj (hb.symm.trans (h w ha))
+    subst hbEq
+    exact le_rfl
 
-/-- Below a top-free tree, every constructor position is a constructor position of the upper
-tree. -/
+/-- Below a top-free tree, every constructor position of `t` is also a constructor position of `u`.
+-/
 theorem constructor_subset_of_le {t u : Tree n} (hu : TopFree u) (h : t ≤ u) :
     ∀ w, t.fn w = some Sym.f → u.fn w = some Sym.f := by
   intro w
@@ -326,11 +359,34 @@ theorem constructor_subset_of_le {t u : Tree n} (hu : TopFree u) (h : t ≤ u) :
     | f => exact hb
     | top => exact False.elim (hu _ hb)
 
-/-- On top-free trees the covariant order is inclusion of constructor positions. -/
+/-- On top-free trees, the covariant order coincides with inclusion of constructor positions. -/
 theorem le_iff_constructor_subset {t u : Tree n} (ht : TopFree t) (hu : TopFree u) :
     t ≤ u ↔ ∀ w, t.fn w = some Sym.f → u.fn w = some Sym.f :=
   ⟨constructor_subset_of_le hu, le_of_constructor_subset ht⟩
 
 end TopFree
+
+/-! ## Top-free trees in the three tree classes -/
+
+namespace TreeClass
+
+/-- Membership predicate for the top-free trees of a tree class, matching the `{⊥, f}` semantics. -/
+def ContainsTopFree : TreeClass → Tree n → Prop
+  | arbitrary => TopFree
+  | regular => fun t => TopFree t ∧ ∃ g : RGraph n, g.unfold = t
+  | finite => fun t => TopFree t ∧ ∃ a : FTree n, a.toTree = t
+
+/-- `D.ContainsTopFree` is the intersection of `TopFree` and `D.Contains`. -/
+theorem containsTopFree_eq (D : TreeClass) :
+    (D.ContainsTopFree : Tree n → Prop) = fun t => TopFree t ∧ D.Contains t := by
+  cases D <;> funext t <;> simp [ContainsTopFree, Contains]
+
+/-- Each of the three tree classes has common guards. -/
+theorem hasGuards : (D : TreeClass) → TopFree.HasGuards (D.Contains (n := n))
+  | arbitrary => TopFree.hasGuards_all
+  | regular => TopFree.hasGuards_reg
+  | finite => TopFree.hasGuards_fin
+
+end TreeClass
 
 end DeciENSSE

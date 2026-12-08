@@ -1,0 +1,188 @@
+\section{Projection by a Horn Closure}
+\label{sec:horn}
+
+Existential entailment compares the solutions of $\varphi$ with the projection onto $X$ of
+the solutions of $\psi$. In leaf-cone coordinates, every constraint literal becomes
+\emph{unary} Horn clauses on propositional atoms: least closures therefore split additively
+into single-seed derivations, and sign duality reflects any hidden collision between two
+seeds back to a visible implication. This characterizes entailment between satisfiable
+systems by three single-seed conditions (\cref{thm:three}). Complete proofs are in
+\cref{app:horn}.
+
+\subsection{Atoms and rules}
+
+For a finite variable set $V$, let $\SV=\{x^+,x^-:x\in V\}$ be the \emph{signed variables},
+with $\flip p$ the opposite sign and $\flip P=\{\flip p:p\in P\}$. An \emph{atom} is a pair
+$(p,w)$ with \emph{opposite} $(\flip p,w)$. Each assignment $\rho$ encodes as
+\[
+  S_\rho=\{(x^+,w):w\in\Cone{+}{\rho(x)}\}\cup\{(x^-,w):w\in\Cone{-}{\rho(x)}\}.
+\]
+By \cref{lem:cones}(1), $\rho\mapsto S_\rho$ is a bijection from assignments onto
+extension-closed atom sets containing no opposite pair (in $\Omega$, neither sign holds).
+Substituting \cref{lem:cones}(3) into \cref{lem:cones}(2) turns each literal into the unary
+rules below, for all words $w$ and $i\in\{0,1\}$. The middle column gives the \emph{moves}
+(which act only on the first letter, like a stack); required root atoms are \emph{facts} and
+excluded ones \emph{forbidden roots}. Every system also has \emph{extensions}
+$(p,w)\to(p,wi)$.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Literal & Moves ($i\in\{0,1\}$) & Root condition\\
+\midrule
+$x\le y$ & $(x^+,w)\to(y^+,w)$,\quad $(y^-,w)\to(x^-,w)$ &\\
+$f(x_0,x_1)\le y$ & $(x_i^+,w)\to(y^+,iw)$,\quad $(y^-,iw)\to(x_i^-,w)$ & forbid $(y^-,\eps)$\\
+$y\le f(x_0,x_1)$ & $(y^+,iw)\to(x_i^+,w)$,\quad $(x_i^-,w)\to(y^-,iw)$ & forbid $(y^+,\eps)$\\
+$x=\Bot$ & & fact $(x^-,\eps)$\\
+$x=\Top$ & & fact $(x^+,\eps)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+An atom set is \emph{consistent} for $\chi$ if it contains no forbidden root and no opposite
+pair, and a \emph{model} of $\chi$ if it is consistent, contains the facts $\Facts_\chi$, and
+is closed under moves and extensions.
+
+\begin{lemma}[Clause form; mechanized]\label{lem:clauses}
+An assignment $\rho$ solves $\chi$ iff $S_\rho$ is a model of $\chi$; thus $\rho\mapsto S_\rho$
+bijects solutions onto models.
+\end{lemma}
+
+Each row contains a \emph{dual} pair of move schemes (reversing one and flipping both signs
+yields the other). By covariance, moves preserve sign, so the two signs interact only through
+facts and opposite pairs.
+
+\subsection{Least closures and collision return}
+
+Write $a\der_\chi b$ for derivability by moves and extensions, and $a\mv_\chi b$ for
+\emph{pure} derivability by moves alone. For an atom set $A$, define the \emph{least closure}
+$\LC_\chi$, the \emph{hull} $\Hull_\chi(A)$, and the \emph{seed closure}
+$\Cl_\chi(a)=\Hull_\chi(\{a\})$ by
+\[
+  \Der_\chi(a)=\{b:a\der_\chi b\},\qquad
+  \LC_\chi=\bigcup_{e\in\Facts_\chi}\Der_\chi(e),\qquad
+  \Hull_\chi(A)=\LC_\chi\cup\bigcup_{a\in A}\Der_\chi(a).
+\]
+An atom is \emph{live} in $\chi$ if some model contains it, and \emph{dead} otherwise. Since
+every rule is unary, every atom of $\Hull_\chi(A)$ traces to a single \emph{seed} in
+$A\cup\Facts_\chi$.
+
+\begin{lemma}[Least closures; mechanized]\label{lem:closures}
+Let $\chi$ be a system over $V$ and $A$ a set of atoms.
+\begin{enumerate}[(1)]
+\item $\Hull_\chi(A)$ is the least set containing $A\cup\Facts_\chi$ closed under moves and
+  extensions. A model contains $A$ iff $\Hull_\chi(A)$ is consistent (then the least such
+  model). Hence $\chi$ is satisfiable iff $\LC_\chi$ is consistent, and $a$ is live iff
+  $\Cl_\chi(a)$ is consistent.
+\item If $\Hull_\chi(A)$ is inconsistent, some $a,b\in A\cup\Facts_\chi$ (possibly equal)
+  satisfy either that $\Der_\chi(a)$ contains a forbidden root, or that $\Der_\chi(a)$ and
+  $\Der_\chi(b)$ contain opposite atoms.
+\item \emph{(Projection.)} For $V=X\cup Z$ and $S$ over $X$, $S$ is the visible part $T|_X$
+  of some model $T$ of $\chi$ iff $\Hull_\chi(S)$ is consistent and $\Hull_\chi(S)|_X=S$.
+\item \emph{(Extensions first.)} $b\in\Der_\chi(p,w)$ iff $(p,w\alpha)\mv_\chi b$ for some
+  word $\alpha$.
+\item \emph{(Duality.)} $a\mv_\chi b$ iff $\flip b\mv_\chi\flip a$, where
+  $\flip{(p,w)}=(\flip p,w)$.
+\end{enumerate}
+\end{lemma}
+
+Item~(2) threatens to couple arbitrary pairs of visible seeds: two visible atoms $a$ and
+$(q,w)$ could both look individually harmless yet collide at opposite hidden atoms $b$ and
+$\flip b$. The key algebraic trick of this section breaks that pairwise coupling. Although
+extensions are irreversible, pushing all extensions to the start via~(4) leaves a pure
+derivation $(q,w\delta)\mv_\chi\flip b$ whose dual~(5) runs backwards from $b$ to
+$(\flip q,w\delta)$. Composing this reversed path with $a\der_\chi b$ turns any hidden
+collision between two seeds into a \emph{single-seed} derivation ending back at a visible
+atom.
+
+\begin{lemma}[Collision return; mechanized]\label{lem:collision}
+If $b\in\Der_\chi(a)$ and $\flip b\in\Der_\chi(q,w)$, then $(\flip q,w\delta)\in\Der_\chi(a)$
+for some word $\delta$.
+\end{lemma}
+
+\begin{proof}
+By extensions first, $(q,w\delta)\mv_\chi\flip b$ for some $\delta$; duality gives
+$b\mv_\chi(\flip q,w\delta)$, which appends to $a\der_\chi b$.
+\end{proof}
+
+In a covariant system, a single seed cannot collide with itself because moves preserve sign
+(contravariance adds self-collisions as a third cause of deadness;
+\cref{sec:general-variance}).
+
+\begin{corollary}[Deadness; mechanized]\label{cor:dead}
+Let $f$ be covariant and $\chi$ satisfiable. An atom $(p,w)$ is dead in $\chi$ iff
+$\Der_\chi(p,w)$ contains a forbidden root or $(\flip p,w\delta)\in\LC_\chi$ for some
+$\delta$.
+\end{corollary}
+
+\begin{proof}
+By \cref{lem:closures}(1,2), deadness comes from a forbidden root or opposite atoms in
+$\Cl_\chi(p,w)$ seeded by $a,b\in\{(p,w)\}\cup\Facts_\chi$. Neither two facts (since
+$\LC_\chi$ is consistent) nor $(p,w)$ with itself (by covariance) can collide, so one seed
+must be a fact $e$ and the other $(p,w)$; collision return yields
+$(\flip p,w\delta)\in\Der_\chi(e)\subseteq\LC_\chi$. The converse is immediate by extension
+closure.
+\end{proof}
+
+\subsection{Three single-seed conditions}
+\label{sec:three}
+
+Call an atom \emph{visible} if its variable lies in $X$, and write $T|_X$ for the visible
+part of $T$. By \cref{lem:clauses}, $\varphi\entails\exists Z.\,\psi$ holds iff every model
+of $\varphi$ is the visible part of a model of $\psi$.
+
+\begin{definition}[The three conditions]\label{def:conditions}
+\leavevmode
+\begin{description}
+\item[\CondI] $\LC_\psi|_X\subseteq\LC_\varphi$.
+\item[\CondU] No visible atom live in $\varphi$ derives a forbidden root of $\psi$ in $\psi$.
+\item[\CondII] For every visible atom $a$ live in $\varphi$,
+  $\Der_\psi(a)|_X\subseteq\Cl_\varphi(a)$.
+\end{description}
+\end{definition}
+
+When $\varphi$ and $\psi$ are satisfiable, $\LC_\varphi$, $\LC_\psi$, and $\Cl_\varphi(a)$
+are least models, so \CondI--\CondII\ state that $\psi$ forces no new visible facts, sends no
+live visible atom to a forbidden root, and derives no visible consequence of a live seed
+outside its $\varphi$-closure. Remarkably, these single-seed conditions are also sufficient:
+collision return translates every hidden pairwise clash inside $\Hull_\psi(S)$ into a visible
+contradiction caught by \CondI\ or \CondII.
+
+\begin{theorem}[Three conditions; mechanized]\label{thm:three}
+If $\varphi$ and $\psi$ are satisfiable, then $\varphi\entails\exists Z.\,\psi$ iff \CondI,
+\CondU, and \CondII\ hold.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+\emph{Necessity} applies entailment to $\LC_\varphi$ and to $\Cl_\varphi(a)$ for each live
+visible $a$. \emph{Sufficiency}: given a model $S$ of $\varphi$, put $T=\Hull_\psi(S)$. By
+\CondI\ and \CondII, $T|_X=S$. If $T$ were inconsistent, \cref{lem:closures}(2) would yield
+seeds in $S\cup\Facts_\psi$: a seed in $S$ deriving a forbidden root violates \CondU; two
+facts cannot collide; and opposite atoms from $a\in S\cup\Facts_\psi$ and $(q,w)\in S$ yield,
+by collision return, the visible atom $(\flip q,w\delta)\in\Der_\psi(a)$, which lies in $S$
+by \CondI\ or \CondII\ and clashes with $(q,w\delta)\in S$. Thus $T$ is a model extending $S$
+(\cref{app:horn}).
+\end{proof}
+
+Hence when entailment holds, $\Hull_\psi(S)$ is the least extension of $S$; when it fails,
+$\LC_\varphi$ or some $\Cl_\varphi(a)$ is already a countermodel. Each condition can fail
+independently, and satisfiability of $\psi$ is essential ($\psi=\{z=\Bot,\,z=\Top\}$ with
+empty $\varphi$ satisfies all three vacuously; \cref{app:horn}). By extensions first and
+monotonicity of liveness and $\Cl_\varphi$, it suffices to test \CondU\ and \CondII\ on
+\emph{pure} derivations: \CondII\ holds iff $(q,u)\in\Cl_\varphi(p,t)$ whenever $(p,t)$ is
+visible and live in $\varphi$, $(q,u)$ is visible, and $(p,t)\mv_\psi(q,u)$.
+
+\subsection{Why existential entailment departs from plain queries}
+\label{sec:plain}
+
+For plain entailment $\varphi\entails x\le y$, $\psi=\{x\le y\}$ has no facts or forbidden
+roots (so \CondI\ and \CondU\ hold), and its copy moves preserve the word $w$. Thus \CondII\
+fails at a single \emph{unsafe} word $w$ where some solution satisfies
+$w\in\Cone{+}{x}\setminus\Cone{+}{y}$ or $w\in\Cone{-}{y}\setminus\Cone{-}{x}$---a one-word
+problem \cite{NiehrenPriesnitz03,NSSE26}. A general consequent adds facts (\CondI), forbidden
+roots (\CondU), and hidden-variable derivations that \emph{change the word}: in our running
+example, $\psi$ derives $(x^-,\beta\sigma)$ from $(y^-,\sigma)$ via $z^-$, so a failure of
+\CondII\ relates \emph{two distinct words} sharing a suffix $\sigma$. \Cref{sec:reading}
+reads these failures by automata, and \cref{prop:plain-query} recovers plain queries as the
+diagonal $u=t$.

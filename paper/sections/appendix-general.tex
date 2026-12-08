@@ -1,0 +1,153 @@
+\section{The General Case}
+\label{app:general}
+
+This appendix details the extensions of \cref{sec:general} to arbitrary arity and variance,
+the top-free signature $\BF$, type expressions, and scheme subsumption. Except where marked,
+every claim is mechanized.
+
+\subsection{Variance, normalization, and signed systems}
+
+Let $f$ have arity $n$ and variance $c:\{0,\dots,n-1\}\to\{0,1\}$, with $c(k)=1$ for
+contravariant positions. The \emph{polarity} $\operatorname{pol}(w)$ of a path is the parity
+of its contravariant letters, and $\le$ is the greatest relation $R$ such that
+$t\mathrel Rt'$ implies $t=\Bot$, or $t'=\Top$, or $t=f(t_k)_k$ and $t'=f(t'_k)_k$ with
+$t_k\mathrel Rt'_k$ when $c(k)=0$ and $t'_k\mathrel Rt_k$ when $c(k)=1$. \emph{Normalizing}
+a tree exchanges $\Bot$ and $\Top$ at every leaf of odd polarity; defining leaf cones on the
+normalized tree preserves \cref{lem:cones}(1,2) verbatim while changing~(3) to
+$kw\in\Cone{\pm}{f(t_0,\dots)}$ iff $w\in\Cone{\pm\oplus c(k)}{t_k}$, where $\pm\oplus 1$
+flips sign. Copies and root conditions in the Horn rule table stay unchanged, while pushes
+and pops in direction $k$ flip sign by $c(k)$:
+\begin{align*}
+  f(x_0,\dots)\le y &: \quad
+    (x_k^{+\oplus c(k)},w)\to(y^+,kw),\qquad (y^-,kw)\to(x_k^{-\oplus c(k)},w),\\
+  y\le f(x_0,\dots) &: \quad
+    (y^+,kw)\to(x_k^{+\oplus c(k)},w),\qquad (x_k^{-\oplus c(k)},w)\to(y^-,kw).
+\end{align*}
+Duality, extensions first, collision return, and \cref{thm:three} carry over verbatim.
+
+Two covariant systems on $\SV$ drive the general-variance constructions:
+\begin{itemize}
+\item The \emph{signed translation} $\chi^\pm$ replaces each literal by two covariant
+  literals---one on positive copies (with negative variables in contravariant child
+  positions) and its dual on negative copies (swapping $\Bot$ and $\Top$): $x\le y$ yields
+  $x^+\le y^+$ and $y^-\le x^-$; $f(x_0,\dots)\le y$ yields
+  $f(x_0^{+\oplus c(0)},\dots)\le y^+$ and $y^-\le f(x_0^{-\oplus c(0)},\dots)$ (and dually
+  for $y\le f(x_0,\dots)$); $x=\Bot$ yields $x^+=\Bot$ and $x^-=\Top$ (and dually for
+  $x=\Top$). Every solution $\rho$ of $\chi$ induces a solution of $\chi^\pm$ mapping $x^+$
+  to the normalization of $\rho(x)$ and $x^-$ to its leaf-dual (swapping $\Bot$ and $\Top$
+  everywhere). Conversely, $\chi$ is satisfiable iff $\chi^\pm$ has no label clash, and
+  finitely satisfiable iff $\chi^\pm$ is finitely satisfiable.
+\item The \emph{move system} drops $r=\Bot$ and $r=\Top$ from $\chi^\pm$. Its copy and
+  constructor literals produce exactly the moves above and govern $\Up_\chi$ and $\Dn_\chi$,
+  while facts and forbidden roots are tracked separately (so satisfiability tests run on
+  $\chi^\pm$, not on the move system alone).
+\end{itemize}
+
+\subsection{Self-events}
+
+For a satisfiable system $\chi$, collision return with a single seed introduces a third cause
+of deadness: $(\flip p,t\delta)\in\Der_\chi(p,t)$ for some $\delta$. When $(p,t)$ is not dead
+by the two covariant causes of \cref{cor:dead}, splitting this self-collision at its lowest
+point shows (by the pop bound and duality) that it occurs iff $t$ has a \emph{self-event}:
+cuts $j<j'$ with $\wsuf t{j'}\pre\wsuf tj$ and
+$\Up_\chi(p,\wpre tj)\cap\flip{\Up_\chi(p,\wpre t{j'})}\ne\varnothing$. (The two cuts must
+differ because the signs differ, and prefixhood orders them.) For covariant $f$, every
+variable in $\Up_\chi(p,\cdot)$ keeps the sign of $p$, so self-events never arise.
+
+\begin{example}[Non-regular dead language; on paper]
+For the function arrow and $\chi=\{x\le x\to x\}$, the moves are $(x^+,0w)\to(x^-,w)$,
+$(x^+,1w)\to(x^+,w)$, $(x^+,w)\to(x^-,0w)$, and $(x^-,w)\to(x^-,1w)$, with unique forbidden
+root $(x^+,\eps)$ and no facts. The upper run of $x^+$ is $\{x^+\}$ on $1^k$, $\{x^-\}$ on
+$1^k0$, and $\varnothing$ thereafter. Hence $(x^+,w)$ dies by the first two causes iff
+$w\in 1^*$, while $w=1^k0w'$ has a self-event iff $w'\pre(1^m0)^\omega$ for some $m\le k$.
+Intersecting the dead words with $1^*01^*0$ yields $\{1^k01^m0:m\le k\}$, which is not
+regular.
+\end{example}
+
+\subsection{Condition \texorpdfstring{\CondU}{(U)} and the unit reader}
+
+For $p\in X^\pm$, the \emph{unit reader} is a one-coordinate structural reader in the sense
+of \cite{Zhao26Sigma1}. Its states are the target states of \cref{def:target} plus a dead
+state entered (already at the start) whenever a target state stops showing $\psi$-deadness; a
+target state is rejected iff it does not show $\varphi$-deadness; and a pair
+$((P,\kappa,P'),(Q,\kappa',Q'))$ is admitted iff $P\cap\flip Q\ne\varnothing$. Its holes are
+precisely the words $w$ where $(p,w)$ derives a forbidden root of $\psi$, avoids the first
+two causes of $\varphi$-deadness, and has no self-event---which for satisfiable $\varphi$ are
+the failures of \CondU\ at $p$.
+
+The structural laws of \cite{Zhao26Sigma1} hold because forbidden-root derivations pass to
+prefixes and the pop bound empties $\Up_\varphi$ after a rejected cut. The tuple-hole theorem
+of \cite{Zhao26Sigma1} bounds a shortest hole by $\Lambda_1(N,K,C)$ for $N$ states, $K$ word
+actions, and stopped depth $C$. Here $N=2^{2v+2s+1}+1$; singleton action coding (plus the
+latched bit) gives $K\le 2^{(2v)^2+2v+(2s)^2}+1$; and charging distinct comparable suffix
+lengths to signed variables of $\psi$ in the third component gives $C\le 2s$. Tracking
+separate exponents $N\le 2^{e_N}$ and $K\le 2^{e_K}$ through the stages of $\Lambda_1$
+(ray period, periodic buffer, suffix monitor, stem trie descent, and truncation horizon)
+yields
+\[
+  \Lambda_1(N,K,C)\le 2^{4(4e_NC+9e_N+36C+e_K+77)(C+2)^2+2e_N+3(e_N+5)(C+1)+9}.
+\]
+Substituting $e_N=2v+2s+2$, $e_K=4v^2+2v+4s^2+1$, and $C=2s$ gives at most
+$2^{2^{11}(s+1)^4}=2^{P(s)}$.
+
+\subsection{Extracted instances and finite pinning via tree medians}
+
+In general variance, the extracted instances of \cref{def:extracted} additionally admit the
+self-event pairs of target states, forbidding admitted self-comparisons $(j,j')$ with
+$j<j'\le J(t)$. With this addition, \cref{thm:reduction} holds for every variance. In the
+three-case decomposition, self-events act like cross events with overhang at most
+$\len{t_0}$, and the pump records $B$-states in its signatures. When recovering a hole after
+marked descent, any lifted self-comparison has distinct cuts ordered by prefixhood: by sign
+coherence, every element of $\Up_\varphi(p,w)$ has the same sign (determined by $p$ and
+$\operatorname{pol}(w)$), so no reachable upper run intersects its own flip.
+
+To prove finite pinning for arbitrary variance, translate $\chi$ and its ground bounds to
+covariant bounds on $\chi^\pm$, and let the \emph{sign involution} swap $x^+$ with $x^-$ and
+dualize every leaf. Given a finite solution $\delta$ of $\chi$ and an arbitrary solution of
+$\chi$ with the bounds, covariant finite pinning gives a finite solution $\alpha$ of
+$\chi^\pm$ with the translated bounds; its sign-involution image $\alpha^*$ is another. The
+\emph{tree median} of three trees puts a word into its $\Top$-cone (resp.\ $\Bot$-cone) iff
+it lies in that cone of at least two of the three trees. The median is monotone, commutes
+with $f$ and leaf-duality, preserves solutions of covariant systems and bounds, and stays
+finite on finite trees (beyond their maximum height, all three trees carry only extreme
+leaves). The median of $\alpha$, $\alpha^*$, and the signed form of $\delta$ is a finite
+solution fixed by the involution that satisfies the bounds, decoding directly to a finite
+solution of $\chi$ with the bounds. Finite satisfiability itself is decided via a
+sign-symmetric selection of a finite solution of $\chi^\pm$.
+
+\subsection{Top-free types, type expressions, subsumption, and arity zero}
+
+\subparagraph*{The signature $\BF$.}
+For covariant $f$, induction on path length shows that $y\le f(y,\dots,y)$ forces $y$ to be
+top-free (the root cannot be $\Top$, and every child lies below $y$), and any tree below a
+top-free tree is top-free. Every finite family of top-free trees in a class $\Cls$ has a
+common guard $g\in\Cls$ satisfying $g\le f(g,\dots,g)$: $\Omega$ over $\Trees$ and
+$\TreesReg$, and over $\TreesFin$ the full finite tree $T_K$ ($T_0=\Bot$,
+$T_{k+1}=f(T_k,\dots,T_k)$) of height
+$K=\max(\{0\}\cup\{\operatorname{ht}(t):t\text{ in the family}\})$, where $\operatorname{ht}$
+counts constructor nodes along a longest path (so $\operatorname{ht}(\Bot)=0$ and
+$\operatorname{ht}(f())=1$, giving $T_0=\Bot$ for the empty family). Forming $\varphi^\natural$
+with a fresh visible guard $g_X$ above all visible variables and $\psi^\natural$ with a fresh
+hidden guard $g_Z$ above all hidden variables reduces top-free entailment in $\Cls$ to
+covariant $\BFT$ entailment in $\Cls$. A single visible guard above hidden variables would
+fail because $g_Z$ must be chosen after the visible trees.
+
+\subparagraph*{Flattening and subsumption.}
+Flattening assigns each distinct non-variable subexpression on either side a fresh variable
+and emits its defining literals ($y=\Bot$, $y=\Top$, or $y\le f(y_0,\dots)\land
+f(y_0,\dots)\le y$) at each occurrence, translating $e\le e'$ to $y_e\le y_{e'}$ and $e=e'$
+to both inequalities. Antisymmetry fixes each fresh variable to its subexpression's value,
+preserving entailment in every tree class closed under subexpression evaluation while using
+at most six variable occurrences per input symbol (at most four from each subexpression's
+defining literals and two from each constraint). For \cref{thm:subsumption}, unfolding
+$S_1\le S_2$ asks that every valuation $\mu$ of the free variables and $\bar a_2$ solving
+$C_2$ extends to $\bar a_1$ solving $C_1$ with an instance below that of $S_2$. When
+$\dom\Gamma_1\subseteq\dom\Gamma_2$, instance comparison is exactly the displayed
+conjunction; otherwise no instance of $S_1$ lies below one of $S_2$, so $S_1\le S_2$ holds
+iff $C_2$ is unsatisfiable.
+
+\subparagraph*{Arity zero.}
+At $n=0$, the only path is $\eps$ and the only trees are $\Bot<f()<\Top$. The mechanized
+deciders dispatch to direct enumeration of root labels, which is small enough for Lean's
+kernel to evaluate on concrete instances (though the general deciders are also valid at
+arity zero).

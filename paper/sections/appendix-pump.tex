@@ -1,0 +1,223 @@
+\section{Holes That Are Not Mortal}
+\label{app:pump}
+
+This appendix proves the results of \cref{sec:holes-nonmortal}. All statements are mechanized
+for instances that also allow admitted self-comparisons (\cref{sec:general-variance}); we
+suppress self-comparisons here, since they behave like cross events with overhangs bounded by
+$\len t$. Throughout, $I$ is a two-word instance with state counts $a,b,a',b'\ge1$, and
+$M(r,w)$ denotes the state reached by automaton $M$ after reading $w$ from state $r$.
+
+\subsection{Continuations and pre-holes}
+
+\begin{proof}[Proof of \cref{lem:continuation}]
+Appending $\theta$ preserves states at all cuts of $u$ and $t$, so $J(t\theta)=J(t)$. Let
+$(i,j)$ be a comparison of $(u\theta,t\theta)$ with $j\le J(t)$. We cannot have $i>\len u$,
+since then $\len{\wsuf{(u\theta)}i}<\len\theta\le\len{\wsuf{(t\theta)}j}$. Thus $i\le\len u$,
+and $\wsuf tj\,\theta\pre\wsuf ui\,\theta$ holds iff $(i,j)$ is a comparison of $(u,t)$ kept
+by $\theta$. Since events depend only on the comparison, $j\le J(t)$, and the states at
+$(i,j)$, the claim on events follows. Aligned comparisons stay aligned, so head events are
+preserved; safety of $u\theta$ is safety of $u$ followed by safety of $\theta$ from $A(u)$.
+Finally, writing $\wsuf ui=\wsuf tj\,o$, the condition $\theta\pre o\theta$ for $o\ne\eps$ is
+equivalent to $\theta\pre o^\omega$ by induction on $\len\theta$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{lem:decomposition}]
+If $\theta$ completes a pre-hole $(u_0,t_0)$, then by \cref{lem:continuation},
+$(u_0\theta,t_0\theta)$ has a safe spine, $J(t_0\theta)=\len{t_0}$, a head event, and no
+events (as $\theta$ breaks every obligation). Conversely, let $(u,t)$ be a hole with a head
+event $(i,j)$. By \FH, no proper prefix of $\wpre tj$ is rejected, so $j\le J(t)$ and
+$\theta=\wsuf t{J(t)}$ is a suffix of $\wsuf tj=\wsuf ui$ and hence of $u$. Writing
+$u=u_0\theta$ and $t=t_0\theta$ gives safe $u_0$, $J(t_0)=\len{t_0}$, and the head event
+$(i,j)$ on $(u_0,t_0)$. By \cref{lem:continuation}, every event of $(u_0,t_0)$ kept by
+$\theta$ would be an event of $(u,t)$, so $\theta$ breaks all obligations and $(u_0,t_0)$ has
+no aligned event (aligned events are kept by every word).
+\end{proof}
+
+Every obligation of a pre-hole $(u_0,t_0)$ has a nonempty overhang of length at most
+$\len{u_0}$ (or at most $\len{t_0}$ for a self-event), hence at most
+$W=\max(\len{u_0},\len{t_0})$.
+
+\subsection{Breakers and rays}
+
+\begin{lemma}[Fine--Wilf breaker; mechanized]\label{lem:breaker}
+Let $q$ be a branching state and $W\ge0$. There exists a word $\theta$, safe from $q$, with
+$\len\theta\le W+3a$, that is a prefix of no $o^\omega$ with $1\le\len o\le W$.
+\end{lemma}
+
+\begin{proof}
+Pick a shortest safe path $\alpha$ from $q$ to a cyclic state $r$ having two safe outgoing
+letters, let $\lambda$ be a shortest safe cycle at $r$, choose $k$ with
+$W+\len\lambda\le k\len\lambda<W+2\len\lambda$, and let $\ell\ne\lambda[0]$ be a second safe
+letter at $r$. Set $\theta=\alpha\lambda^k\ell$; since $\len\alpha<a$ and $\len\lambda\le a$,
+we have $\len\theta\le W+3a$. If $\theta\pre o^\omega$ with $1\le\len o\le W$, then the
+factor $\lambda^k$ has periods $\len o$ and $\len\lambda$ and length at least
+$\len o+\len\lambda$. By the Fine--Wilf theorem \cite{FineWilf65}, $\lambda^k$ has period
+$g=\gcd(\len o,\len\lambda)\mid\len\lambda$. Since $\lambda^k\ell$ has period $\len o$ and
+$k\len\lambda\ge\len o+\len\lambda$, position $k\len\lambda$ of $\lambda^k\ell$ agrees with
+position $k\len\lambda-\len o$ inside $\lambda^k$, which is congruent to $0$ modulo $g$ and
+therefore carries $\lambda[0]$, contradicting $\ell\ne\lambda[0]$.
+\end{proof}
+
+A \emph{ray} from a safe state $q$ is an infinite word $\alpha\lambda^\omega$ with
+$\lambda\ne\eps$, $\len\alpha+\len\lambda\le a$, $\alpha\lambda$ safe from $q$, and
+$A(q,\alpha\lambda)=A(q,\alpha)$. If $q$ is thin, every cyclic state reachable from $q$ has
+only one safe outgoing letter, which necessarily leads to another cyclic state; hence every
+infinite safe word from $q$ is a ray, at least one ray exists, and any safe path from $q$ to
+a mortal state has length less than $a$. An obligation with overhang $o\ne\eps$ survives an
+infinite word $\xi$ iff $\xi=o^\omega$ (\cref{lem:continuation}). When a ray
+$\xi=\alpha\lambda^\omega$ differs from $o^\omega$, the Fine--Wilf theorem implies they
+already disagree within their first $\len\alpha+\len\lambda+\len o-1<W+a$ letters; thus a ray
+with no surviving obligation has a prefix shorter than $W+a$ completing the pre-hole. In
+particular, any ray that is not purely periodic lets no obligation survive.
+
+\subsection{Short pre-holes}
+
+\begin{lemma}[Short pre-holes; mechanized]\label{lem:short-prehole}
+Let $\mathcal Q$ be a set of safe states of $A$. If some pre-hole $(u_0,t_0)$ satisfies
+$A(u_0)\in\mathcal Q$, then some pre-hole $(u_1,t_1)$ satisfies $A(u_1)\in\mathcal Q$ and
+$\len{u_1},\len{t_1}<12aba'b'$.
+\end{lemma}
+
+\begin{proof}
+A pre-hole restricts only aligned cuts, which pair cuts at equal distances from the right
+ends of the two words within their longest common suffix. We recognize all valid pre-holes by
+a finite graph reading both words left to right across three phases: reading an excess prefix
+of $u_0$ alone, reading an excess prefix of $t_0$ alone, or reading both words in lockstep so
+their right ends stay aligned. Each node stores the four automaton states, a \emph{head bit}
+and an \emph{admission bit} (recording whether some aligned cut pair read so far lies in
+$\Head$, respectively $\Adm$), and the current phase among the three---giving
+$3\cdot 2\cdot 2\cdot aba'b'=12aba'b'$ nodes.
+
+Initial nodes hold the states on $(\eps,\eps)$ with both bits testing $(\eps,\eps)$ and
+require $A(\eps)\notin\Bad$. While reading one word alone, each bit tests only the new
+endpoint pair; while reading $(\ell,\ell')$ in lockstep, a bit is set iff the new endpoint
+pair satisfies its relation, or $\ell=\ell'$ and the bit was already set. Transitions enforce
+spine safety and allow the target to read a letter only from non-rejected states. Accepting
+nodes require spine state in $\mathcal Q$, rejected target state, head bit set, and admission
+bit clear. Accepting paths spell exactly the pre-holes with $A(u_0)\in\mathcal Q$, and a
+shortest accepting path visits no node twice.
+\end{proof}
+
+\subsection{The factor-deletion pump}
+
+Fix a purely periodic infinite word $\xi$ with least period $\varpi$, and a pre-hole $(u,t)$
+with no obligation surviving $\xi$.
+
+\subparagraph*{Partners and periodic ends.}
+Call cuts $i$ of $u$ and $j$ of $t$ \emph{partners} if $\wsuf ui\,\xi=\wsuf tj\,\xi$. Because
+two finite words are prefixes of the same infinite word iff the shorter is a prefix of the
+longer, a partnered pair $(i,j)$ with $\len t-j\le\len u-i$ is precisely a comparison
+surviving $\xi$. The pre-hole thus has no surviving obligation iff no such pair is admitted
+(aligned pairs included).
+
+Call a cut $k$ of a word $w$ \emph{periodic} if $\wsuf wk\,\xi$ has period $\varpi$. The
+periodic cuts form a suffix interval $[R_w,\len w]$, splitting $w$ into its \emph{prefix
+part} $\wpre w{R_w}$ and its \emph{periodic end} $\wsuf w{R_w}$ of length $T_w=\len w-R_w$.
+Three structural facts govern partners:
+\begin{itemize}
+\item Two periodic cuts are partners iff their distances to the ends of their words agree
+  modulo $\varpi$, and a periodic cut never partners with a prefix-part cut.
+\item Each prefix-part cut $i<R_u$ has at most one partner, which lies in the prefix part of
+  $t$ at the same offset before the boundary ($R_u-i=R_t-j$), and symmetrically. Moreover,
+  $\wsuf ui\,\xi$ is \emph{non-self-similar}: $\alpha\,\wsuf ui\,\xi\ne\wsuf ui\,\xi$ for
+  every nonempty $\alpha$, since otherwise $\wsuf ui\,\xi$ would have both period
+  $\len\alpha$ and (on its suffix $\xi$) period $\varpi$, forcing $i$ to be periodic.
+\item The periodic end of $t$ satisfies $T_t<b\varpi$: two cuts of the periodic end with the
+  same $B$-state and congruent end distances modulo $\varpi$ face identical remaining letters
+  to the end of $t$, so the earlier one would reach the rejected state $B(t)$ prematurely,
+  contradicting $J(t)=\len t$.
+\end{itemize}
+
+\subparagraph*{Four deletions.}
+Deleting a factor of $u$ between cuts sharing $(A,A')$-states and a factor of $t$ between
+cuts sharing $(B,B')$-states (at least one nonempty) preserves safety, $J(t)=\len t$, and
+$A(u)$. It preserves the pump invariant provided a head event survives and every surviving
+comparison after deletion lifts to one before deletion with the same states. Four pigeonhole
+deletions achieve this, using a \emph{head bit} at each cut of $u$ recording whether some
+head event has spine cut at or after it:
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{5.1cm}l@{}}
+\toprule
+Deletion & Trigger & Deleted factor(s) & Bound\\
+\midrule
+spine end & $T_u\ge T_t+aa'\varpi$ & factor in periodic end of $u$ at end distance $\ge T_t$,
+  length a multiple of $\varpi$ & $aa'\varpi$\\
+partnered & $>2aba'b'$ partnered cuts in prefix part of $u$ & factor between two partnered
+  cuts of $u$ and factor between their partners & $2aba'b'$\\
+spine prefix & $>aa'$ unpartnered cuts in prefix part of $u$ & factor between two unpartnered
+  cuts of $u$ & $aa'$\\
+target prefix & $>bb'$ unpartnered cuts in prefix part of $t$ & factor between two unpartnered
+  cuts of $t$ & $bb'$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Pigeonhole runs over $(A,A',\text{end distance}\bmod\varpi)$ for the spine end; over all four
+automaton states at a partnered cut and its partner plus the head bit for the partnered
+deletion; and over $(A,A')$ or $(B,B')$ for the two prefix deletions.
+
+\subparagraph*{Why surviving comparisons lift.}
+Each deletion prevents spurious new matches for a distinct reason:
+\begin{itemize}
+\item \emph{Spine end.} Deleting a factor of length divisible by $\varpi$ inside the periodic
+  end is absorbed by $\xi$, leaving every infinite suffix unchanged.
+\item \emph{Partnered deletion.} Let the deleted factors run between partnered cuts $i_1<i_2$
+  of $u$ and their partners $j_1<j_2$ of $t$, and set $X=\wsuf u{i_2}\,\xi=\wsuf t{j_2}\,\xi$
+  (non-self-similar because $i_2<R_u$). Because $R_u-i_k=R_t-j_k$, the two deleted factors
+  have equal length and are in fact identical (both precede $X$ to yield the same infinite
+  word). Any partnered pair of the shortened words with both cuts after the splices is
+  already original. If both cuts lie before the splices, they satisfy $xX=yX$ where $x,y$ are
+  the pieces up to the splices; non-self-similarity of $X$ rules out $\len x\ne\len y$, so
+  $x=y$ and reinserting the equal factors preserves partnership and relative lengths. Finally,
+  one cut strictly before its splice and the other at or after its splice (with at least one
+  strictly away from the splice) would yield $cX=\wsuf Xk$ with $c$ or $\wpre Xk$ nonempty,
+  making $X=\wpre Xk\,cX$ self-similar, impossible.
+\item \emph{Unpartnered prefix deletion.} Suppose we delete a factor of $u$ ending at an
+  unpartnered cut $i_2<R_u$ (the target case is symmetric). A partnered pair of the shortened
+  words with spine cut before the splice and target cut $j$ satisfies
+  $z\,\wsuf u{i_2}\,\xi=\wsuf tj\,\xi$, where $z$ leads from the spine cut to the splice. If
+  $\len z\le\len t-j$, stepping $\len z$ letters along $t$ reaches a partner $j+\len z$ of
+  $i_2$, impossible; otherwise $\wsuf u{i_2}\,\xi$ is a suffix of $\xi$, making $i_2$
+  periodic, contradicting $i_2<R_u$.
+\end{itemize}
+
+\subparagraph*{Why a head event survives.}
+Every head event is aligned and hence partnered. In the spine-end deletion, $T_u>T_t$ forces
+every aligned pair to sit within end distance $T_t$, after the deleted factor (an aligned
+pair at end distance exceeding $T_u$ would contain the periodic boundary of $u$ inside its
+common suffix, forcing $T_t=T_u$). In a prefix deletion, an aligned pair starting before the
+end of the deleted factor would shift along the common suffix to partner that end,
+contradicting unpartneredness; so every head event lies after the factor. In the partnered deletion between $(i_1,j_1)$ and $(i_2,j_2)$, if the head
+bit is set at $i_2$, some head event has spine cut $\ge i_2$ and (by non-self-similarity)
+target cut $\ge j_2$, lying after both factors; otherwise the head bit is clear at $i_1$ too,
+so some head event $(i_0,j_0)$ has $i_0<i_1$, which shifts to $j_0<j_1$ with
+$i_1-i_0=j_1-j_0$, so the equal-length factors sit at the same offset inside its common
+suffix and the head event survives.
+
+\begin{proof}[Proof of \cref{thm:pump}]
+Induct on $\len u+\len t$. When none of the four deletions applies, we have
+$R_u\le 2aba'b'+aa'$, $R_t\le 2aba'b'+bb'$ (partnership injects partnered cuts of $t$ into
+those of $u$), $T_t<b\varpi$, and $T_u<T_t+aa'\varpi$. Summing prefix parts and periodic ends
+bounds both $\len u$ and $\len t$ strictly below $2aba'b'+aa'\varpi+b\varpi+aa'+bb'$.
+\end{proof}
+
+\subsection{The three cases}
+
+\begin{proof}[Proof of \cref{thm:three-cases}]
+\emph{Sufficiency and bound.} In case~(1), \cref{lem:short-prehole} with $\mathcal Q$ the
+branching states yields a pre-hole of lengths below $12aba'b'$, completed by
+\cref{lem:breaker} with $W<12aba'b'$; \cref{lem:decomposition} gives total length at most
+$4\cdot 12aba'b'+6a$. In case~(2), $\xi$ is a ray of the thin state $A(u_0)$: if $\xi$ is not
+purely periodic, apply \cref{lem:short-prehole} with $\mathcal Q=\{A(u_0)\}$; otherwise its
+least period satisfies $\varpi\le a$, and \cref{thm:pump} yields lengths below $\Pcap$. In
+both cases a prefix of $\xi$ shorter than $W+a$ completes the pre-hole. Case~(3) is already a
+hole.
+
+\emph{Necessity.} Decompose any hole $(u,t)$ via \cref{lem:decomposition} into $(u_0,t_0)$
+and $\theta$. If $A(u_0)$ is branching, (1) holds. If $A(u_0)$ is thin and $A(u)$ is
+non-mortal, pick an infinite safe word $\xi'$ from $A(u)$; then $\theta\xi'$ is safe from
+$A(u_0)$ and no obligation survives it (since $\theta$ already breaks every obligation),
+giving~(2). Otherwise $A(u)$ is mortal, giving~(3).
+\end{proof}
